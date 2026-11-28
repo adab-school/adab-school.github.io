@@ -119,8 +119,6 @@ def build(source, output, code, demo):
         count = 0
         for class_id, label, filename in CLASSES:
             if demo:
-                if class_id != "10-math-1":
-                    continue
                 students = [(23, "امیر حسین", "نمونه", [("ریاضی", 19.5), ("فیزیک", 18),
                              ("فارسی", 0), ("زبان", "غ"), ("نگارش", None)])]
             else:
@@ -130,6 +128,15 @@ def build(source, output, code, demo):
                 write_report(directory, code, class_id, row, given, surname, grades)
                 count += 1
         (directory / "classes.json").write_text(as_json({"demo": demo, "classes": catalogue}), encoding="utf-8")
+        if demo:
+            files = [directory / "classes.json", *(directory / "records").glob("*.json")]
+            offline_data = {
+                path.relative_to(directory).as_posix(): json.loads(path.read_text(encoding="utf-8"))
+                for path in files
+            }
+            (directory / "offline.js").write_text(
+                f"globalThis.adabOffline = {as_json(offline_data).strip()};\n", encoding="utf-8"
+            )
         shutil.copytree(directory, output)
     print(f"Prepared {count} reports across {len(catalogue)} classes.")
 

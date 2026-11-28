@@ -8,7 +8,8 @@
   <meta name="theme-color" content="#f4f5ef">
   <title>کارنامه دانش‌آموزان | مدرسه ادب</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.mjs"></script>
+  <script defer src="./credentials.js"></script>
+  <script defer src="./app.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -42,7 +43,7 @@
           <h2 id="step-title" tabindex="-1">مشاهدهٔ کارنامه</h2>
           <p id="step-description">کلاس، کد مدرسه و شمارهٔ ردیف خودت را وارد کن.</p>
           <p id="demo" class="demo" hidden></p>
-          <form id="lookup-form" autocomplete="off">
+          <form id="lookup-form" autocomplete="off" novalidate>
             <div class="field">
               <label for="class-select">کلاس</label>
               <div class="select-wrap"><select id="class-select" required><option value="">کلاس خودت را انتخاب کن</option></select></div>
@@ -59,7 +60,7 @@
             <p class="error" id="lookup-error" role="alert" hidden></p>
             <button class="primary" type="submit" id="lookup-submit">ادامه</button>
           </form>
-          <form id="name-form" autocomplete="off" hidden>
+          <form id="name-form" autocomplete="off" novalidate hidden>
             <p class="selection"><span id="selected-class"></span><bdi id="selected-id" dir="ltr"></bdi></p>
             <div class="field">
               <label for="given-name">نام کوچک</label>
@@ -90,7 +91,7 @@
         </div>
       </section>
     </main>
-    <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب</footer>
+    <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب <a id="online-link" href="https://adab-school.github.io/" hidden>باز کردن نسخهٔ آنلاین</a></footer>
   </div>
 </body>
 </html>

@@ -1,5 +1,3 @@
-import { asciiDigits, normalizeName, openRecord, parseStudentId, recordId } from "./credentials.mjs";
-
 const get = id => document.getElementById(id);
 const lookup = get("lookup-form");
 const nameForm = get("name-form");
@@ -9,7 +7,8 @@ const studentId = get("student-id");
 const givenName = get("given-name");
 const lookupButton = get("lookup-submit");
 const nameButton = get("name-submit");
-const data = new URL("./data/", import.meta.url);
+const data = new URL("./data/", document.baseURI);
+const offline = location.protocol === "file:";
 const format = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 20, useGrouping: false });
 let selected;
 let demo = false;
@@ -40,6 +39,21 @@ function showNameStep(open) {
 }
 
 async function getJSON(path) {
+  if (offline) {
+    if (!globalThis.adabOffline) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = new URL("offline.js", data);
+        script.onload = resolve;
+        script.onerror = () => {
+          script.remove();
+          reject(new Error("Offline data unavailable"));
+        };
+        document.head.append(script);
+      });
+    }
+    return globalThis.adabOffline?.[path] ?? null;
+  }
   const response = await fetch(new URL(path, data));
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Data request failed");
@@ -54,7 +68,7 @@ async function loadClasses() {
       return;
     }
     const catalogue = await getJSON("classes.json");
-    if (!catalogue) {
+    if (!catalogue?.classes?.length) {
       showError("lookup-error", "کارنامه‌ها در حال حاضر در دسترس نیستند.");
       lookupButton.textContent = "بررسی دوباره";
       return;
@@ -67,28 +81,43 @@ async function loadClasses() {
     }
     lookupButton.textContent = "ادامه";
   } catch {
-    showError("lookup-error", "بارگیری فهرست کلاس‌ها ممکن نشد. دوباره تلاش کن.");
+    showError("lookup-error", offline
+      ? "دادهٔ نمونه در این پوشه پیدا نشد. نسخهٔ آنلاین را از پیوند پایین صفحه باز کن."
+      : "بارگیری فهرست کلاس‌ها ممکن نشد. دوباره تلاش کن.");
     lookupButton.textContent = "تلاش دوباره";
   } finally {
     lookupButton.disabled = !globalThis.crypto?.subtle;
   }
 }
 
-lookupButton.addEventListener("click", event => {
-  if (classes.options.length > 1) return;
-  event.preventDefault();
-  showError("lookup-error");
-  void loadClasses();
-});
-
 lookup.addEventListener("submit", async event => {
   event.preventDefault();
+  if (lookupButton.disabled) return;
   showError("lookup-error");
+  if (classes.options.length === 1) {
+    await loadClasses();
+    return;
+  }
+  if (!classes.value) {
+    showError("lookup-error", "کلاس خودت را از فهرست انتخاب کن.");
+    classes.focus();
+    return;
+  }
   const school = asciiDigits(schoolCode.value.trim());
   const row = parseStudentId(studentId.value);
+  if (!school) {
+    showError("lookup-error", "کد مدرسه را وارد کن.");
+    schoolCode.focus();
+    return;
+  }
   if (!/^\d{8}$/.test(school)) {
     showError("lookup-error", "کد مدرسه را به‌صورت ۸ رقم وارد کن.");
     schoolCode.focus();
+    return;
+  }
+  if (!studentId.value.trim()) {
+    showError("lookup-error", "شناسهٔ دانش‌آموزی را وارد کن.");
+    studentId.focus();
     return;
   }
   if (row === null) {
@@ -121,7 +150,7 @@ lookup.addEventListener("submit", async event => {
 
 nameForm.addEventListener("submit", async event => {
   event.preventDefault();
-  if (!selected) return;
+  if (!selected || nameButton.disabled) return;
   showError("name-error");
   if (!normalizeName(givenName.value)) {
     showError("name-error", "نام کوچک را کامل وارد کن.");
@@ -192,6 +221,7 @@ get("reset").addEventListener("click", () => {
   classes.focus();
 });
 get("print").addEventListener("click", () => window.print());
+get("online-link").hidden = !offline;
 window.addEventListener("pageshow", event => {
   if (event.persisted) {
     lookup.reset();
