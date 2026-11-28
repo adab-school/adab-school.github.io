@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f4f5ef">
+  <title>کارنامه دانش‌آموزان | مدرسه ادب</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span class="brand">مدرسهٔ ادب</span>
+    </header>
+    <main>
+      <div class="login" id="login">
+        <aside class="intro" aria-labelledby="page-title">
+          <div class="intro-copy">
+            <p class="eyebrow">مدرسهٔ ادب</p>
+            <h1 id="page-title">کارنامهٔ<br>دانش‌آموزان</h1>
+            <p>نمرات ثبت‌شدهٔ کلاس خودت را ببین.</p>
+          </div>
+          <div class="art" aria-hidden="true">
+            <span class="orbit"></span><span class="orbit orbit-inner"></span>
+            <div class="paper paper-back"></div>
+            <div class="paper paper-front">
+              <i class="paper-emblem"></i><i class="paper-stroke"></i><i class="paper-stroke short"></i>
+              <div class="bars"><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <span class="art-dot"></span>
+          </div>
+        </aside>
+        <section class="entry" aria-labelledby="step-title">
+          <ol class="steps" aria-label="مراحل مشاهدهٔ کارنامه">
+            <li id="lookup-step" aria-current="step"><span>۱</span> اطلاعات کلاس</li>
+            <li id="name-step"><span>۲</span> نام دانش‌آموز</li>
+          </ol>
+          <h2 id="step-title" tabindex="-1">مشاهدهٔ کارنامه</h2>
+          <p id="step-description">کلاس، کد مدرسه و شمارهٔ ردیف خودت را وارد کن.</p>
+          <p id="demo" class="demo" hidden></p>
+          <form id="lookup-form" autocomplete="off">
+            <div class="field">
+              <label for="class-select">کلاس</label>
+              <div class="select-wrap"><select id="class-select" required><option value="">کلاس خودت را انتخاب کن</option></select></div>
+            </div>
+            <div class="field">
+              <label for="school-code">کد مدرسه</label>
+              <input id="school-code" type="text" dir="ltr" inputmode="numeric" placeholder="کد ۸ رقمی" maxlength="16" required>
+            </div>
+            <div class="field">
+              <label for="student-id">شناسهٔ دانش‌آموزی</label>
+              <input id="student-id" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="adab23" maxlength="24" aria-describedby="id-help" required>
+              <small id="id-help"><bdi dir="ltr">adab</bdi> را همراه شمارهٔ ردیفت بنویس.</small>
+            </div>
+            <p class="error" id="lookup-error" role="alert" hidden></p>
+            <button class="primary" type="submit" id="lookup-submit">ادامه</button>
+          </form>
+          <form id="name-form" autocomplete="off" hidden>
+            <p class="selection"><span id="selected-class"></span><bdi id="selected-id" dir="ltr"></bdi></p>
+            <div class="field">
+              <label for="given-name">نام کوچک</label>
+              <input id="given-name" type="text" autocomplete="off" maxlength="100" required aria-describedby="name-hint">
+              <small id="name-hint"></small>
+            </div>
+            <p class="error" id="name-error" role="alert" hidden></p>
+            <button class="primary" type="submit" id="name-submit">نمایش کارنامه</button>
+            <button class="secondary back" id="back" type="button">بازگشت و اصلاح اطلاعات</button>
+          </form>
+          <noscript><p class="error">برای نمایش کارنامه، جاوااسکریپت مرورگر را روشن کن.</p></noscript>
+        </section>
+      </div>
+      <section class="report" id="report" aria-labelledby="report-title" hidden>
+        <header class="report-header">
+          <div>
+            <p class="eyebrow" id="report-kind">کارنامهٔ کلاسی مدرسهٔ ادب</p>
+            <h1 id="report-title" tabindex="-1"></h1>
+            <p class="report-class" id="report-class"></p>
+          </div>
+          <div class="report-actions">
+            <button class="secondary" id="reset" type="button">خروج</button>
+            <button class="primary" id="print" type="button">چاپ / ذخیرهٔ PDF</button>
+          </div>
+        </header>
+        <div class="report-table">
+          <table aria-label="نمرات درس‌ها"><thead><tr><th scope="col">درس</th><th scope="col">نمره</th></tr></thead><tbody id="grades"></tbody></table>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب</footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+*.xlsx
+*.xls
+*.xlsm
+__pycache__/
+.local/
+/site/data/

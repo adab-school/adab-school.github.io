@@ -1,0 +1,150 @@
+"""Build static report files from the source workbooks or a fictional demo."""
+
+import argparse
+import base64
+import hashlib
+import json
+import math
+import re
+import secrets
+import shutil
+import unicodedata
+from getpass import getpass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from openpyxl import load_workbook
+
+CLASSES = (
+    ("10-humanities", "دهم انسانی", "دهم انسانی.xlsx"),
+    ("10-science-1", "دهم تجربی ۱", "دهم تجربی 1.xlsx"),
+    ("10-science-2", "دهم تجربی ۲", "دهم تجربی2.xlsx"),
+    ("10-math-1", "دهم ریاضی ۱", "دهم ریاضی 1.xlsx"),
+    ("10-math-2", "دهم ریاضی ۲", "دهم ریاضی 2.xlsx"),
+    ("10-math-3", "دهم ریاضی ۳", "دهم ریاضی 3.xlsx"),
+    ("11-science-1", "یازدهم تجربی ۱", "یازدهم تجربی 1 (2).xlsx"),
+    ("11-math-2", "یازدهم ریاضی ۲", "یازدهم ریاضی 2 (2).xlsx"),
+    ("11-math-3", "یازدهم ریاضی ۳", "یازدهم ریاضی 3 (2).xlsx"),
+    ("11-math-4", "یازدهم ریاضی ۴", "یازدهم ریاضی 4 (2).xlsx"),
+)
+NAME_NOISE = re.compile(
+    r"[\t-\r \u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff\u0640\u064b-\u065f\u0670\u2010-\u2014-]"
+)
+NAME_LETTERS = str.maketrans("يىك", "ییک")
+DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+
+
+def normalized_name(text):
+    return NAME_NOISE.sub("", unicodedata.normalize("NFKC", text).lower().translate(NAME_LETTERS))
+
+
+def cell_text(value):
+    return "" if value is None else str(value).strip()
+
+
+def clean_grade(value):
+    if value is None:
+        return None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if not math.isfinite(value):
+            raise ValueError("Non-finite grade")
+        return value
+    text = cell_text(value)
+    number = text.translate(DIGITS).replace("٫", ".")
+    if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", number):
+        return float(number) if "." in number else int(number)
+    return text or None
+
+
+def read_students(path):
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        rows = iter(workbook["برگه کلاسی"].values)
+        next(rows)
+        header = next(rows)
+        if normalized_name(cell_text(header[1])) != "ردیف":
+            raise ValueError(f"Expected row-number column in {path.name}")
+        subjects = [(column, cell_text(value)) for column, value in enumerate(header[4:], 4) if cell_text(value)]
+        if not subjects:
+            raise ValueError(f"No subject columns in {path.name}")
+        seen = set()
+        for values in rows:
+            given, surname = map(cell_text, values[2:4])
+            if not given and not surname:
+                continue
+            row_string = cell_text(values[1]).translate(DIGITS)
+            if not row_string and not surname and normalized_name(given) == "مبحثتدریسشده":
+                continue
+            if not re.fullmatch(r"0*[1-9][0-9]{0,3}", row_string) or not normalized_name(given) or not surname:
+                raise ValueError(f"Incomplete student entry in {path.name}")
+            row = int(row_string)
+            if row in seen:
+                raise ValueError(f"Duplicate student row {row} in {path.name}")
+            seen.add(row)
+            grades = [(subject, clean_grade(values[column])) for column, subject in subjects]
+            yield row, given, surname, grades
+    finally:
+        workbook.close()
+
+
+def encode(value):
+    return base64.b64encode(value).decode("ascii")
+
+
+def as_json(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
+
+
+def write_report(directory, school_code, class_id, row, given, surname, grades):
+    record_id = hashlib.sha256(f"adab:v1:{school_code}:{class_id}:{row}".encode()).hexdigest()
+    name = normalized_name(given)
+    salt = secrets.token_bytes(16)
+    iv = secrets.token_bytes(12)
+    key = hashlib.pbkdf2_hmac("sha256", name.encode(), salt, 600_000)
+    plaintext = as_json({"student": f"{given} {surname}", "grades": grades}).encode()
+    ciphertext = AESGCM(key).encrypt(iv, plaintext, record_id.encode())
+    record = {"hint": name[0], "salt": encode(salt), "iv": encode(iv), "ciphertext": encode(ciphertext)}
+    (directory / "records" / f"{record_id}.json").write_text(as_json(record), encoding="utf-8")
+
+
+def build(source, output, code, demo):
+    if output.exists():
+        raise FileExistsError(f"{output} already exists. Choose a fresh output directory.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent) as staging:
+        directory = Path(staging) / "data"
+        (directory / "records").mkdir(parents=True)
+        catalogue = []
+        count = 0
+        for class_id, label, filename in CLASSES:
+            if demo:
+                if class_id != "10-math-1":
+                    continue
+                students = [(23, "امیر حسین", "نمونه", [("ریاضی", 19.5), ("فیزیک", 18),
+                             ("فارسی", 0), ("زبان", "غ"), ("نگارش", None)])]
+            else:
+                students = read_students(source / filename)
+            catalogue.append({"id": class_id, "label": label})
+            for row, given, surname, grades in students:
+                write_report(directory, code, class_id, row, given, surname, grades)
+                count += 1
+        (directory / "classes.json").write_text(as_json({"demo": demo, "classes": catalogue}), encoding="utf-8")
+        shutil.copytree(directory, output)
+    print(f"Prepared {count} reports across {len(catalogue)} classes.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=Path.cwd())
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--demo", action="store_true")
+    args = parser.parse_args()
+    code = "12345678" if args.demo else getpass("School code: ").strip().translate(DIGITS)
+    if not re.fullmatch("[0-9]{8}", code):
+        parser.error("School code must contain exactly eight digits.")
+    build(args.source, args.output.resolve(), code, args.demo)
+
+
+if __name__ == "__main__":
+    main()
