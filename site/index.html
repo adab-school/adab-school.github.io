@@ -75,11 +75,21 @@
         </section>
       </div>
       <section class="report" id="report" aria-labelledby="report-title" hidden>
+        <div class="print-masthead">
+          <div class="print-brand"><span class="brand-mark" aria-hidden="true"><span></span></span>مدرسهٔ ادب</div>
+          <p id="print-kind">کارنامهٔ کلاسی</p>
+        </div>
         <header class="report-header">
-          <div>
+          <div class="report-identity">
             <p class="eyebrow" id="report-kind">کارنامهٔ کلاسی مدرسهٔ ادب</p>
-            <h1 id="report-title" tabindex="-1"></h1>
-            <p class="report-class" id="report-class"></p>
+            <div>
+              <span class="print-label">نام و نام خانوادگی</span>
+              <h1 id="report-title" tabindex="-1"></h1>
+            </div>
+            <div>
+              <span class="print-label">کلاس</span>
+              <p class="report-class" id="report-class"></p>
+            </div>
           </div>
           <div class="report-actions">
             <button class="secondary" id="reset" type="button">خروج</button>
@@ -89,6 +99,7 @@
         <div class="report-table">
           <table aria-label="نمرات درس‌ها"><thead><tr><th scope="col">درس</th><th scope="col">نمره</th></tr></thead><tbody id="grades"></tbody></table>
         </div>
+        <p class="print-note">علامت «—» یعنی برای این درس نمره‌ای ثبت نشده است.</p>
       </section>
     </main>
     <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب <a id="online-link" href="https://adab-school.github.io/" hidden>باز کردن نسخهٔ آنلاین</a></footer>

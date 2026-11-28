@@ -181,6 +181,7 @@ function renderReport(report, classLabel) {
   get("report-title").textContent = report.student;
   get("report-class").textContent = classLabel;
   get("report-kind").textContent = demo ? "کارنامهٔ نمونه · مدرسهٔ ادب" : "کارنامهٔ کلاسی مدرسهٔ ادب";
+  get("print-kind").textContent = demo ? "کارنامهٔ نمونه" : "کارنامهٔ کلاسی";
   const rows = report.grades.map(([lesson, grade]) => {
     const row = document.createElement("tr");
     const title = document.createElement("th");

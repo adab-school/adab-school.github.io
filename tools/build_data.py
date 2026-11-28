@@ -96,6 +96,15 @@ def as_json(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n"
 
 
+def write_offline_bundle(source, output):
+    files = [source / "classes.json", *(source / "records").glob("*.json")]
+    offline_data = {
+        path.relative_to(source).as_posix(): json.loads(path.read_text(encoding="utf-8"))
+        for path in files
+    }
+    output.write_text(f"globalThis.adabOffline = {as_json(offline_data).strip()};\n", encoding="utf-8", newline="\n")
+
+
 def write_report(directory, school_code, class_id, row, given, surname, grades):
     record_id = hashlib.sha256(f"adab:v1:{school_code}:{class_id}:{row}".encode()).hexdigest()
     name = normalized_name(given)
@@ -105,7 +114,7 @@ def write_report(directory, school_code, class_id, row, given, surname, grades):
     plaintext = as_json({"student": f"{given} {surname}", "grades": grades}).encode()
     ciphertext = AESGCM(key).encrypt(iv, plaintext, record_id.encode())
     record = {"hint": name[0], "salt": encode(salt), "iv": encode(iv), "ciphertext": encode(ciphertext)}
-    (directory / "records" / f"{record_id}.json").write_text(as_json(record), encoding="utf-8")
+    (directory / "records" / f"{record_id}.json").write_text(as_json(record), encoding="utf-8", newline="\n")
 
 
 def build(source, output, code, demo):
@@ -127,16 +136,11 @@ def build(source, output, code, demo):
             for row, given, surname, grades in students:
                 write_report(directory, code, class_id, row, given, surname, grades)
                 count += 1
-        (directory / "classes.json").write_text(as_json({"demo": demo, "classes": catalogue}), encoding="utf-8")
+        (directory / "classes.json").write_text(
+            as_json({"demo": demo, "classes": catalogue}), encoding="utf-8", newline="\n"
+        )
         if demo:
-            files = [directory / "classes.json", *(directory / "records").glob("*.json")]
-            offline_data = {
-                path.relative_to(directory).as_posix(): json.loads(path.read_text(encoding="utf-8"))
-                for path in files
-            }
-            (directory / "offline.js").write_text(
-                f"globalThis.adabOffline = {as_json(offline_data).strip()};\n", encoding="utf-8"
-            )
+            write_offline_bundle(directory, directory / "offline.js")
         shutil.copytree(directory, output)
     print(f"Prepared {count} reports across {len(catalogue)} classes.")
 
