@@ -16,6 +16,11 @@ from tempfile import TemporaryDirectory
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from openpyxl import load_workbook
 
+if __package__:
+    from .assessment import INVALID, calculate
+else:
+    from assessment import INVALID, calculate
+
 CLASSES = (
     ("10-humanities", "دهم انسانی", "دهم انسانی.xlsx"),
     ("10-science-1", "دهم تجربی ۱", "دهم تجربی 1.xlsx"),
@@ -49,12 +54,14 @@ def clean_grade(value):
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if not math.isfinite(value):
             raise ValueError("Non-finite grade")
-        return value
+        return value if 0 <= value <= 20 else INVALID
     text = cell_text(value)
     number = text.translate(DIGITS).replace("٫", ".")
+    if number == "19..5":
+        number = "19.5"
     if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", number):
-        return float(number) if "." in number else int(number)
-    return text or None
+        return clean_grade(float(number) if "." in number else int(number))
+    return text if text == "غ" else INVALID if text else None
 
 
 def read_students(path):
@@ -105,13 +112,13 @@ def write_offline_bundle(source, output):
     output.write_text(f"globalThis.adabOffline = {as_json(offline_data).strip()};\n", encoding="utf-8", newline="\n")
 
 
-def write_report(directory, school_code, class_id, row, given, surname, grades):
+def write_report(directory, school_code, class_id, row, given, surname, grades, statistics):
     record_id = hashlib.sha256(f"adab:v1:{school_code}:{class_id}:{row}".encode()).hexdigest()
     name = normalized_name(given)
     salt = secrets.token_bytes(16)
     iv = secrets.token_bytes(12)
     key = hashlib.pbkdf2_hmac("sha256", name.encode(), salt, 600_000)
-    plaintext = as_json({"student": f"{given} {surname}", "grades": grades}).encode()
+    plaintext = as_json({"student": f"{given} {surname}", "grades": grades, "statistics": statistics}).encode()
     ciphertext = AESGCM(key).encrypt(iv, plaintext, record_id.encode())
     record = {"hint": name[0], "salt": encode(salt), "iv": encode(iv), "ciphertext": encode(ciphertext)}
     (directory / "records" / f"{record_id}.json").write_text(as_json(record), encoding="utf-8", newline="\n")
@@ -124,25 +131,31 @@ def build(source, output, code, demo):
     with TemporaryDirectory(dir=output.parent) as staging:
         directory = Path(staging) / "data"
         (directory / "records").mkdir(parents=True)
-        catalogue = []
-        count = 0
-        for class_id, label, filename in CLASSES:
+        catalogue = [{"id": class_id, "label": label} for class_id, label, _ in CLASSES]
+        students = []
+        for index, (class_id, _, filename) in enumerate(CLASSES):
             if demo:
-                students = [(23, "امیر حسین", "نمونه", [("ریاضی", 19.5), ("فیزیک", 18),
-                             ("فارسی", 0), ("زبان", "غ"), ("نگارش", None)])]
+                rows = [
+                    (23, "امیر حسین", "نمونه",
+                     [("ریاضی", 19.5), ("فیزیک", 18), ("فارسی", 0), ("زبان", "غ"), ("نگارش", None)]),
+                    (24, "علی", "نمونه",
+                     [("ریاضی", 10 + index), ("فیزیک", 13), ("فارسی", 17), ("زبان", 18), ("نگارش", 17)]),
+                    (25, "محمد", "نمونه",
+                     [("ریاضی", 15), ("فیزیک", 14 + index / 2), ("فارسی", 16), ("زبان", 17), ("نگارش", 20)]),
+                ]
             else:
-                students = read_students(source / filename)
-            catalogue.append({"id": class_id, "label": label})
-            for row, given, surname, grades in students:
-                write_report(directory, code, class_id, row, given, surname, grades)
-                count += 1
+                rows = read_students(source / filename)
+            students.extend((class_id, *row) for row in rows)
+        results = calculate(students, normalized_name)
+        for class_id, row, given, surname, grades in students:
+            write_report(directory, code, class_id, row, given, surname, grades, results[class_id, row])
         (directory / "classes.json").write_text(
             as_json({"demo": demo, "classes": catalogue}), encoding="utf-8", newline="\n"
         )
         if demo:
             write_offline_bundle(directory, directory / "offline.js")
         shutil.copytree(directory, output)
-    print(f"Prepared {count} reports across {len(catalogue)} classes.")
+    print(f"Prepared {len(students)} reports across {len(catalogue)} classes.")
 
 
 def main():

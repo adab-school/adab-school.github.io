@@ -10,6 +10,8 @@ const nameButton = get("name-submit");
 const data = new URL("./data/", document.baseURI);
 const offline = location.protocol === "file:";
 const format = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 20, useGrouping: false });
+const averageFormat = new Intl.NumberFormat("fa-IR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
+const gradeFormat = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2, useGrouping: false });
 let selected;
 let demo = false;
 
@@ -54,7 +56,7 @@ async function getJSON(path) {
     }
     return globalThis.adabOffline?.[path] ?? null;
   }
-  const response = await fetch(new URL(path, data));
+  const response = await fetch(new URL(path, data), { cache: "no-cache" });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error("Data request failed");
   return response.json();
@@ -177,22 +179,79 @@ nameForm.addEventListener("submit", async event => {
   }
 });
 
+function displayedAverage(value) {
+  return value === null ? "—" : averageFormat.format(value);
+}
+
+function renderComparisons(statistics) {
+  const enabled = Boolean(statistics);
+  for (const id of ["comparison-summary", "score-chart", "calculation-note"]) get(id).hidden = !enabled;
+  for (const header of document.querySelectorAll(".report-table thead .peer-value")) {
+    header.hidden = !enabled;
+  }
+  if (!enabled) return;
+  const { class: classroom, track, level } = statistics.groups;
+  const cards = [
+    { label: "معدل تو", average: statistics.average, provisional: statistics.provisional },
+    { label: "کلاس تو", ...classroom },
+    { label: statistics.trackLabel, ...track },
+    { label: `کل پایهٔ ${statistics.levelLabel}`, ...level },
+  ];
+  const nodes = cards.map(({ label, average, provisional, rank, count }) => {
+    const card = document.createElement("div");
+    const title = document.createElement("dt");
+    const value = document.createElement("dd");
+    title.textContent = label;
+    card.className = "scorecard";
+    value.textContent = displayedAverage(average);
+    if (provisional) {
+      const asterisk = document.createElement("sup");
+      asterisk.textContent = "*";
+      asterisk.setAttribute("aria-label", "موقت");
+      value.append(asterisk);
+    }
+    card.append(title, value);
+    if (count !== undefined) {
+      const position = document.createElement("dd");
+      position.className = "rank";
+      position.textContent = rank === null ? "رتبه ثبت نشده" : `رتبهٔ ${format.format(rank)} از ${format.format(count)}`;
+      card.append(position);
+    }
+    return card;
+  });
+  get("scorecards").replaceChildren(...nodes);
+  get("provisional-note").hidden = !cards.some(card => card.provisional);
+}
+
 function renderReport(report, classLabel) {
   get("report-title").textContent = report.student;
   get("report-class").textContent = classLabel;
   get("report-kind").textContent = demo ? "کارنامهٔ نمونه · مدرسهٔ ادب" : "کارنامهٔ کلاسی مدرسهٔ ادب";
   get("print-kind").textContent = demo ? "کارنامهٔ نمونه" : "کارنامهٔ کلاسی";
-  const rows = report.grades.map(([lesson, grade]) => {
+  const statistics = report.statistics;
+  renderComparisons(statistics);
+  if (statistics) drawScoreChart(get("chart-plots"), report.grades, statistics.lessons, gradeFormat);
+  const rows = report.grades.map(([lesson, grade], index) => {
     const row = document.createElement("tr");
     const title = document.createElement("th");
     const value = document.createElement("td");
     title.scope = "row";
     title.textContent = lesson;
-    value.textContent = typeof grade === "number" ? format.format(grade)
+    value.textContent = typeof grade === "number" ? gradeFormat.format(grade)
       : grade === "غ" ? "غایب" : grade === null ? "—" : grade;
+    if (typeof grade === "number" && format.format(grade) !== value.textContent) value.title = format.format(grade);
     if (typeof grade !== "number") value.classList.add("status");
     if (grade === null) value.setAttribute("aria-label", "نمره ثبت نشده");
     row.append(title, value);
+    if (statistics) {
+      const peers = statistics.lessons[index];
+      for (const average of peers) {
+        const cell = document.createElement("td");
+        cell.className = "peer-value";
+        cell.textContent = displayedAverage(average);
+        row.append(cell);
+      }
+    }
     return row;
   });
   get("grades").replaceChildren(...rows);
@@ -209,6 +268,8 @@ function reset() {
   get("report-title").textContent = "";
   get("report-class").textContent = "";
   get("grades").replaceChildren();
+  get("scorecards").replaceChildren();
+  get("chart-plots").replaceChildren();
   get("login").hidden = false;
   showNameStep(false);
 }

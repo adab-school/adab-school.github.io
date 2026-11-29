@@ -7,14 +7,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f4f5ef">
   <title>کارنامه دانش‌آموزان | مدرسه ادب</title>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=20261129">
   <script defer src="./credentials.js"></script>
-  <script defer src="./app.js"></script>
+  <script defer src="./chart.js"></script>
+  <script defer src="./app.js?v=20261129"></script>
 </head>
 <body>
   <div class="shell">
     <header class="top">
-      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>
       <span class="brand">مدرسهٔ ادب</span>
     </header>
     <main>
@@ -76,11 +77,12 @@
       </div>
       <section class="report" id="report" aria-labelledby="report-title" hidden>
         <div class="print-masthead">
-          <div class="print-brand"><span class="brand-mark" aria-hidden="true"><span></span></span>مدرسهٔ ادب</div>
+          <div class="print-brand"><span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>مدرسهٔ ادب</div>
           <p id="print-kind">کارنامهٔ کلاسی</p>
         </div>
         <header class="report-header">
           <div class="report-identity">
+            <span class="school-logo report-logo"><img src="./assets/adab-logo.png" alt="لوگوی مدرسهٔ ادب"></span>
             <p class="eyebrow" id="report-kind">کارنامهٔ کلاسی مدرسهٔ ادب</p>
             <div>
               <span class="print-label">نام و نام خانوادگی</span>
@@ -96,10 +98,34 @@
             <button class="primary" id="print" type="button">چاپ / ذخیرهٔ PDF</button>
           </div>
         </header>
+        <section id="comparison-summary" class="comparison-summary" aria-label="معدل‌ها و رتبه‌ها" hidden>
+          <dl id="scorecards" class="scorecards"></dl>
+          <p id="provisional-note" class="provisional-note" hidden>نتیجه‌های ستاره‌دار موقت‌اند. نمره‌های نیازمند بررسی در محاسبهٔ آن‌ها لحاظ نشده‌اند.</p>
+        </section>
+        <figure id="score-chart" class="score-chart" aria-labelledby="chart-title" hidden>
+          <figcaption class="chart-caption">
+            <div>
+              <h2 id="chart-title">نمره‌های تو در هر درس</h2>
+              <p>ستون‌ها نمرهٔ تو و خط‌ها میانگین همان درس را نشان می‌دهند.</p>
+            </div>
+          </figcaption>
+          <div class="chart-meta">
+            <span>نمره از ۲۰</span>
+            <ul class="chart-legend">
+              <li><i class="series-student" aria-hidden="true"></i>نمرهٔ تو</li>
+              <li><i class="series-class" aria-hidden="true"></i>میانگین کلاس</li>
+              <li><i class="series-track" aria-hidden="true"></i>میانگین پایه و رشته</li>
+            </ul>
+          </div>
+          <div id="chart-plots" aria-hidden="true"></div>
+        </figure>
         <div class="report-table">
-          <table aria-label="نمرات درس‌ها"><thead><tr><th scope="col">درس</th><th scope="col">نمره</th></tr></thead><tbody id="grades"></tbody></table>
+          <table aria-label="نمرات و میانگین هر درس"><thead><tr>
+            <th scope="col">درس</th><th scope="col">نمره</th><th scope="col" class="peer-value" hidden>میانگین کلاس</th>
+            <th scope="col" class="peer-value" hidden>میانگین پایه و رشته</th>
+          </tr></thead><tbody id="grades"></tbody></table>
         </div>
-        <p class="print-note">علامت «—» یعنی برای این درس نمره‌ای ثبت نشده است.</p>
+        <p id="calculation-note" class="calculation-note" hidden>درس‌های بدون نمره در معدل حساب نمی‌شوند. غیبت با نمرهٔ صفر محاسبه می‌شود.</p>
       </section>
     </main>
     <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب <a id="online-link" href="https://adab-school.github.io/" hidden>باز کردن نسخهٔ آنلاین</a></footer>
