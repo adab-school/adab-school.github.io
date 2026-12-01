@@ -39,12 +39,16 @@ def group_ids(class_id):
     return ("class", class_id), ("track", f"{level}-{track}"), ("level", level)
 
 
-def calculate(students, normalize):
+def calculate(students, normalize, exclude_conduct=()):
+    def counts_for_average(class_id, lesson):
+        return class_id not in exclude_conduct or normalize(lesson) != "انضباط"
+
     members = defaultdict(list)
     individual = {}
     for class_id, row, _, _, grades in students:
         key = (class_id, row)
-        points = [value for _, grade in grades if (value := score(grade)) is not None]
+        points = [value for lesson, grade in grades
+                  if counts_for_average(class_id, lesson) and (value := score(grade)) is not None]
         individual[key] = average(points)
         for group in group_ids(class_id):
             members[group].append((key, grades))
@@ -59,9 +63,9 @@ def calculate(students, normalize):
             rank += count
         lessons = defaultdict(list)
         provisional = False
-        for _, grades in entries:
+        for (class_id, _), grades in entries:
             for lesson, grade in grades:
-                if grade == INVALID:
+                if grade == INVALID and counts_for_average(class_id, lesson):
                     provisional = True
                 value = score(grade)
                 if value is not None:
@@ -92,7 +96,7 @@ def calculate(students, normalize):
             }
         results[key] = {
             "average": export(value),
-            "provisional": any(grade == INVALID for _, grade in grades),
+            "provisional": any(grade == INVALID and counts_for_average(class_id, lesson) for lesson, grade in grades),
             "trackLabel": f"{LEVELS[level[1]]} {TRACKS[track]}",
             "levelLabel": LEVELS[level[1]],
             "groups": comparisons,

@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 if __package__:
     from .assessment import INVALID, calculate
@@ -64,7 +65,7 @@ def clean_grade(value):
     return text if text == "غ" else INVALID if text else None
 
 
-def read_students(path):
+def read_students(path, corrections=None):
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
         rows = iter(workbook["برگه کلاسی"].values)
@@ -72,11 +73,12 @@ def read_students(path):
         header = next(rows)
         if normalized_name(cell_text(header[1])) != "ردیف":
             raise ValueError(f"Expected row-number column in {path.name}")
-        subjects = [(column, cell_text(value)) for column, value in enumerate(header[4:], 4) if cell_text(value)]
+        subjects = [(column, "انضباط" if normalized_name(cell_text(value)) in {"انضباط", "انظباط"} else cell_text(value))
+                    for column, value in enumerate(header[4:], 4) if cell_text(value)]
         if not subjects:
             raise ValueError(f"No subject columns in {path.name}")
         seen = set()
-        for values in rows:
+        for sheet_row, values in enumerate(rows, 3):
             given, surname = map(cell_text, values[2:4])
             if not given and not surname:
                 continue
@@ -89,7 +91,17 @@ def read_students(path):
             if row in seen:
                 raise ValueError(f"Duplicate student row {row} in {path.name}")
             seen.add(row)
-            grades = [(subject, clean_grade(values[column])) for column, subject in subjects]
+            grades = []
+            for column, subject in subjects:
+                raw = values[column]
+                cell = f"{get_column_letter(column + 1)}{sheet_row}"
+                if corrections and cell in corrections:
+                    recorded, corrected = corrections[cell]
+                    if raw == recorded:
+                        raw = corrected
+                if subject == "انضباط" and isinstance(raw, str):
+                    raw = raw.replace("/", ".")
+                grades.append((subject, clean_grade(raw)))
             yield row, given, surname, grades
     finally:
         workbook.close()

@@ -26,6 +26,8 @@ function createReport(student, classroom, onPrint, sharedAverage = hasSharedHuma
   const part = name => element.querySelector(`[data-report="${name}"]`);
   part("name").textContent = student.student;
   part("class").textContent = classroom.label;
+  const conductNote = part("conduct-note");
+  if (conductNote) conductNote.hidden = !classroom.conductExcludedFromAverage;
   const actions = part("actions");
   actions.hidden = !onPrint;
   if (onPrint) actions.querySelector("button").addEventListener("click", onPrint);

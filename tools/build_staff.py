@@ -17,15 +17,31 @@ else:
     from build_data import CLASSES, as_json, encode, normalized_name, read_students
 
 CONTEXT = b"adab:staff:v1"
+GRADE_TEN_REFRESH = {
+    "10-humanities": ("دهم انسانی (1).xlsx", {"O24": (97, 9.75)}),
+    "10-science-1": ("دهم تجربی 1.xlsx", {}),
+    "10-science-2": ("دهم تجربی2 (1).xlsx", {}),
+    "10-math-1": ("دهم ریاضی 1 (1).xlsx", {}),
+    "10-math-2": ("دهم ریاضی 2 (1).xlsx", {}),
+    "10-math-3": ("دهم ریاضی سه 7 آذر.xlsx", {"K26": (36.57692307692308, 17)}),
+}
 
 
-def build_staff(source, output, school_code, password):
+def build_staff(source, output, school_code, password, grade_ten_refresh=None):
     if not re.fullmatch(r"[0-9]{8}", school_code) or len(password) < 24:
         raise ValueError("Expected an eight-digit school code and a generated password.")
-    students = [(class_id, *student) for class_id, _, filename in CLASSES
-                for student in read_students(source / filename)]
-    results = calculate(students, normalized_name)
-    groups = {class_id: {"id": class_id, "label": label, "students": []}
+    students = []
+    refreshed = GRADE_TEN_REFRESH if grade_ten_refresh else {}
+    for class_id, _, original in CLASSES:
+        if class_id in refreshed:
+            filename, corrections = refreshed[class_id]
+            rows = read_students(grade_ten_refresh / filename, corrections)
+        else:
+            rows = read_students(source / original)
+        students.extend((class_id, *student) for student in rows)
+    results = calculate(students, normalized_name, exclude_conduct=refreshed)
+    groups = {class_id: {"id": class_id, "label": label, "students": [],
+                         "conductExcludedFromAverage": class_id in refreshed}
               for class_id, label, _ in CLASSES}
     for class_id, row, given, family, grades in students:
         groups[class_id]["students"].append({
@@ -57,12 +73,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--school-code", required=True)
     parser.add_argument("--password-file", type=Path, required=True)
+    parser.add_argument("--grade-ten-refresh", type=Path)
     args = parser.parse_args()
     if not args.password_file.exists():
         args.password_file.parent.mkdir(parents=True, exist_ok=True)
         with args.password_file.open("x", encoding="utf-8") as handle:
             handle.write(secrets.token_urlsafe(24) + "\n")
-    build_staff(args.source, args.output, args.school_code, args.password_file.read_text(encoding="utf-8").strip())
+    build_staff(args.source, args.output, args.school_code, args.password_file.read_text(encoding="utf-8").strip(),
+                args.grade_ten_refresh)
 
 
 if __name__ == "__main__":
