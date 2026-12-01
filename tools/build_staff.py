@@ -37,7 +37,7 @@ def build_staff(source, output, school_code, password, grade_ten_refresh=None):
             filename, corrections = refreshed[class_id]
             rows = read_students(grade_ten_refresh / filename, corrections)
         else:
-            rows = read_students(source / original)
+            rows = read_students(source / original, absence_marker=97 if class_id == "11-math-1" else None)
         students.extend((class_id, *student) for student in rows)
     results = calculate(students, normalized_name, exclude_conduct=refreshed)
     groups = {class_id: {"id": class_id, "label": label, "students": [],

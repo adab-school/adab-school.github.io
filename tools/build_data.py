@@ -30,6 +30,8 @@ CLASSES = (
     ("10-math-2", "دهم ریاضی ۲", "دهم ریاضی 2.xlsx"),
     ("10-math-3", "دهم ریاضی ۳", "دهم ریاضی 3.xlsx"),
     ("11-science-1", "یازدهم تجربی ۱", "یازدهم تجربی 1 (2).xlsx"),
+    ("11-science-2", "یازدهم تجربی ۲", "یازدهم تجربی 2 (2).xlsx"),
+    ("11-math-1", "یازدهم ریاضی ۱", "یازدهم ریاضی 1 (2).xlsx"),
     ("11-math-2", "یازدهم ریاضی ۲", "یازدهم ریاضی 2 (2).xlsx"),
     ("11-math-3", "یازدهم ریاضی ۳", "یازدهم ریاضی 3 (2).xlsx"),
     ("11-math-4", "یازدهم ریاضی ۴", "یازدهم ریاضی 4 (2).xlsx"),
@@ -65,7 +67,7 @@ def clean_grade(value):
     return text if text == "غ" else INVALID if text else None
 
 
-def read_students(path, corrections=None):
+def read_students(path, corrections=None, absence_marker=None):
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
         rows = iter(workbook["برگه کلاسی"].values)
@@ -99,6 +101,10 @@ def read_students(path, corrections=None):
                     recorded, corrected = corrections[cell]
                     if raw == recorded:
                         raw = corrected
+                if absence_marker is not None and (
+                    raw == absence_marker or cell_text(raw).translate(DIGITS) == str(absence_marker)
+                ):
+                    raw = "غ"
                 if subject == "انضباط" and isinstance(raw, str):
                     raw = raw.replace("/", ".")
                 grades.append((subject, clean_grade(raw)))
