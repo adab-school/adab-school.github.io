@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from fractions import Fraction
+from statistics import pstdev
 
 INVALID = "نیازمند بررسی"
 LEVELS = {"10": "دهم", "11": "یازدهم", "12": "دوازدهم"}
@@ -22,6 +23,15 @@ def average(values):
 
 def export(value):
     return float(value) if value is not None else None
+
+
+def norm(values):
+    return (average(values), pstdev(values)) if len(values) > 1 else (None, 0)
+
+
+def standard_score(value, reference):
+    center, spread = reference
+    return 5000 + 1000 * (float(value - center) / spread) if value is not None and spread else None
 
 
 def group_ids(class_id):
@@ -63,6 +73,9 @@ def calculate(students, normalize):
             "provisional": provisional,
             "lessons": {key: export(average(points)) for key, points in lessons.items()},
         }
+        if group[0] == "track":
+            groups[group]["norm"] = norm(values)
+            groups[group]["lessonNorms"] = {key: norm(points) for key, points in lessons.items()}
 
     results = {}
     for class_id, row, _, _, grades in students:
@@ -83,6 +96,11 @@ def calculate(students, normalize):
             "trackLabel": f"{LEVELS[level[1]]} {TRACKS[track]}",
             "levelLabel": LEVELS[level[1]],
             "groups": comparisons,
+            "standardScore": standard_score(value, groups[track_key]["norm"]),
+            "lessonStandardScores": [
+                standard_score(score(grade), groups[track_key]["lessonNorms"].get(normalize(lesson), (None, 0)))
+                for lesson, grade in grades
+            ],
             "lessons": [
                 [groups[class_key]["lessons"].get(normalize(lesson)),
                  groups[track_key]["lessons"].get(normalize(lesson))]

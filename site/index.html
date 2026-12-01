@@ -6,25 +6,27 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f4f5ef">
-  <title>کارنامه دانش‌آموزان | مدرسه ادب</title>
-  <link rel="stylesheet" href="./styles.css?v=20261129">
-  <script defer src="./credentials.js"></script>
+  <title>پنل کارنامه‌ها | مدرسهٔ ادب</title>
+  <link rel="stylesheet" href="./styles.css?v=staff2">
+  <script defer src="./staff-auth.js"></script>
   <script defer src="./chart.js"></script>
-  <script defer src="./app.js?v=20261129"></script>
+  <script defer src="./report.js"></script>
+  <script defer src="./staff.js"></script>
 </head>
 <body>
   <div class="shell">
     <header class="top">
       <span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>
       <span class="brand">مدرسهٔ ادب</span>
+      <button id="sign-out" class="secondary sign-out" type="button" hidden>خروج از پنل</button>
     </header>
     <main>
       <div class="login" id="login">
         <aside class="intro" aria-labelledby="page-title">
           <div class="intro-copy">
             <p class="eyebrow">مدرسهٔ ادب</p>
-            <h1 id="page-title">کارنامهٔ<br>دانش‌آموزان</h1>
-            <p>نمرات ثبت‌شدهٔ کلاس خودت را ببین.</p>
+            <h1 id="page-title">سامانهٔ<br>کارنامه‌ها</h1>
+            <p>مشاهده و چاپ کارنامه‌های مدرسه</p>
           </div>
           <div class="art" aria-hidden="true">
             <span class="orbit"></span><span class="orbit orbit-inner"></span>
@@ -37,98 +39,85 @@
           </div>
         </aside>
         <section class="entry" aria-labelledby="step-title">
-          <ol class="steps" aria-label="مراحل مشاهدهٔ کارنامه">
-            <li id="lookup-step" aria-current="step"><span>۱</span> اطلاعات کلاس</li>
-            <li id="name-step"><span>۲</span> نام دانش‌آموز</li>
-          </ol>
-          <h2 id="step-title" tabindex="-1">مشاهدهٔ کارنامه</h2>
-          <p id="step-description">کلاس، کد مدرسه و شمارهٔ ردیف خودت را وارد کن.</p>
-          <p id="demo" class="demo" hidden></p>
-          <form id="lookup-form" autocomplete="off" novalidate>
-            <div class="field">
-              <label for="class-select">کلاس</label>
-              <div class="select-wrap"><select id="class-select" required><option value="">کلاس خودت را انتخاب کن</option></select></div>
-            </div>
+          <h2 id="step-title" tabindex="-1">ورود مسئولان مدرسه</h2>
+          <p id="step-description">برای ورود به پنل، کد مدرسه و گذرواژه را وارد کنید.</p>
+          <form id="staff-login" novalidate>
             <div class="field">
               <label for="school-code">کد مدرسه</label>
-              <input id="school-code" type="text" dir="ltr" inputmode="numeric" placeholder="کد ۸ رقمی" maxlength="16" required>
+              <input id="school-code" type="text" dir="ltr" inputmode="numeric" autocomplete="username" placeholder="کد ۸ رقمی" maxlength="16" required>
             </div>
             <div class="field">
-              <label for="student-id">شناسهٔ دانش‌آموزی</label>
-              <input id="student-id" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="adab23" maxlength="24" aria-describedby="id-help" required>
-              <small id="id-help"><bdi dir="ltr">adab</bdi> را همراه شمارهٔ ردیفت بنویس.</small>
+              <label for="staff-password">گذرواژه</label>
+              <input id="staff-password" type="password" dir="ltr" autocomplete="current-password" maxlength="128" required>
             </div>
-            <p class="error" id="lookup-error" role="alert" hidden></p>
-            <button class="primary" type="submit" id="lookup-submit">ادامه</button>
-          </form>
-          <form id="name-form" autocomplete="off" novalidate hidden>
-            <p class="selection"><span id="selected-class"></span><bdi id="selected-id" dir="ltr"></bdi></p>
-            <div class="field">
-              <label for="given-name">نام کوچک</label>
-              <input id="given-name" type="text" autocomplete="off" maxlength="100" required aria-describedby="name-hint">
-              <small id="name-hint"></small>
-            </div>
-            <p class="error" id="name-error" role="alert" hidden></p>
-            <button class="primary" type="submit" id="name-submit">نمایش کارنامه</button>
-            <button class="secondary back" id="back" type="button">بازگشت و اصلاح اطلاعات</button>
+            <p class="error" id="login-error" role="alert" hidden></p>
+            <button class="primary" type="submit" id="login-submit">ورود به پنل</button>
           </form>
           <noscript><p class="error">برای نمایش کارنامه، جاوااسکریپت مرورگر را روشن کن.</p></noscript>
         </section>
       </div>
-      <section class="report" id="report" aria-labelledby="report-title" hidden>
+      <div id="staff-panel" hidden>
+        <nav id="staff-nav" class="staff-nav" aria-label="مسیر کارنامه"></nav>
+        <div id="staff-view"></div>
+      </div>
+    </main>
+    <footer class="footer">سامانهٔ کارنامه‌های مدرسهٔ ادب</footer>
+  </div>
+  <div id="batch-print" aria-hidden="true"></div>
+  <template id="report-template">
+      <article class="report" aria-label="کارنامهٔ دانش‌آموز">
         <div class="print-masthead">
           <div class="print-brand"><span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>مدرسهٔ ادب</div>
-          <p id="print-kind">کارنامهٔ کلاسی</p>
+          <p>کارنامهٔ کلاسی</p>
         </div>
         <header class="report-header">
           <div class="report-identity">
             <span class="school-logo report-logo"><img src="./assets/adab-logo.png" alt="لوگوی مدرسهٔ ادب"></span>
-            <p class="eyebrow" id="report-kind">کارنامهٔ کلاسی مدرسهٔ ادب</p>
+            <p class="eyebrow">کارنامهٔ کلاسی</p>
             <div>
               <span class="print-label">نام و نام خانوادگی</span>
-              <h1 id="report-title" tabindex="-1"></h1>
+              <h1 data-report="name" tabindex="-1"></h1>
             </div>
             <div>
               <span class="print-label">کلاس</span>
-              <p class="report-class" id="report-class"></p>
+              <p class="report-class" data-report="class"></p>
             </div>
           </div>
-          <div class="report-actions">
-            <button class="secondary" id="reset" type="button">خروج</button>
-            <button class="primary" id="print" type="button">چاپ / ذخیرهٔ PDF</button>
+          <div class="report-actions" data-report="actions">
+            <button class="primary" type="button">چاپ کارنامه / PDF</button>
           </div>
         </header>
-        <section id="comparison-summary" class="comparison-summary" aria-label="معدل‌ها و رتبه‌ها" hidden>
-          <dl id="scorecards" class="scorecards"></dl>
-          <p id="provisional-note" class="provisional-note" hidden>نتیجه‌های ستاره‌دار موقت‌اند. نمره‌های نیازمند بررسی در محاسبهٔ آن‌ها لحاظ نشده‌اند.</p>
+        <section class="comparison-summary" aria-label="معدل‌ها و رتبه‌ها">
+          <dl class="scorecards" data-report="scorecards"></dl>
+          <p class="provisional-note" data-report="provisional" hidden>نتیجه‌های ستاره‌دار موقت‌اند. نمره‌های نیازمند بررسی در محاسبهٔ آن‌ها لحاظ نشده‌اند.</p>
         </section>
-        <figure id="score-chart" class="score-chart" aria-labelledby="chart-title" hidden>
+        <figure class="score-chart">
           <figcaption class="chart-caption">
             <div>
-              <h2 id="chart-title">نمره‌های تو در هر درس</h2>
-              <p>ستون‌ها نمرهٔ تو و خط‌ها میانگین همان درس را نشان می‌دهند.</p>
+              <h2>مقایسهٔ نمره‌ها به تفکیک درس</h2>
+              <p data-report="chart-caption">ستون‌ها نمرهٔ دانش‌آموز و خط‌ها میانگین همان درس را نشان می‌دهند.</p>
             </div>
           </figcaption>
+          <p data-report="shared-note" class="shared-note" hidden></p>
           <div class="chart-meta">
             <span>نمره از ۲۰</span>
             <ul class="chart-legend">
-              <li><i class="series-student" aria-hidden="true"></i>نمرهٔ تو</li>
-              <li><i class="series-class" aria-hidden="true"></i>میانگین کلاس</li>
-              <li><i class="series-track" aria-hidden="true"></i>میانگین پایه و رشته</li>
+              <li><i class="series-student" aria-hidden="true"></i>نمرهٔ دانش‌آموز</li>
+              <li><i class="series-class" aria-hidden="true"></i><span data-report="class-legend">میانگین کلاس</span></li>
+              <li data-report="track-legend"><i class="series-track" aria-hidden="true"></i>میانگین پایه و رشته</li>
             </ul>
           </div>
-          <div id="chart-plots" aria-hidden="true"></div>
+          <div data-report="plots" aria-hidden="true"></div>
         </figure>
         <div class="report-table">
           <table aria-label="نمرات و میانگین هر درس"><thead><tr>
-            <th scope="col">درس</th><th scope="col">نمره</th><th scope="col" class="peer-value" hidden>میانگین کلاس</th>
-            <th scope="col" class="peer-value" hidden>میانگین پایه و رشته</th>
-          </tr></thead><tbody id="grades"></tbody></table>
+            <th scope="col">درس</th><th scope="col">نمره</th><th scope="col" class="peer-value">میانگین کلاس</th>
+            <th scope="col" class="peer-value">میانگین پایه و رشته</th>
+            <th scope="col" class="peer-value">تراز درس</th>
+          </tr></thead><tbody data-report="grades"></tbody></table>
         </div>
-        <p id="calculation-note" class="calculation-note" hidden>درس‌های بدون نمره در معدل حساب نمی‌شوند. غیبت با نمرهٔ صفر محاسبه می‌شود.</p>
-      </section>
-    </main>
-    <footer class="footer">سامانهٔ نمایش کارنامهٔ مدرسهٔ ادب <a id="online-link" href="https://adab-school.github.io/" hidden>باز کردن نسخهٔ آنلاین</a></footer>
-  </div>
+        <p class="calculation-note">غیبت در معدل و تراز صفر و خانهٔ خالی حذف می‌شود. مبنای تراز، میانگین ۵۰۰۰ در همان پایه و رشته است. «—» یعنی مقدار قابل محاسبه یا ثبت نیست.</p>
+      </article>
+  </template>
 </body>
 </html>

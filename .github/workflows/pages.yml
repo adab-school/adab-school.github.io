@@ -17,17 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare demonstration or encrypted release
+      - name: Verify and stage the encrypted staff release
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f release-data/classes.json ]; then
-            python tools/check_release.py release-data
-            cp -R release-data site/data
-          else
-            python -m pip install -r requirements.txt
-            python tools/build_data.py --demo --output site/data
-          fi
+          python tools/check_staff.py release-staff/staff.json
+          mkdir -p site/staff-data
+          cp release-staff/staff.json site/staff-data/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

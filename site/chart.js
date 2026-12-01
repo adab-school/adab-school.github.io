@@ -6,22 +6,22 @@ function plotElement(tag, attributes) {
   return element;
 }
 
-function drawScoreChart(container, grades, averagePairs, numberFormat) {
+function drawScoreChart(container, grades, averagePairs, numberFormat, sharedAverage = false) {
   const entries = grades.map(([label, grade], index) => ({
     label, grade, classroom: averagePairs[index][0], track: averagePairs[index][1],
   }));
-  const whole = createScorePlot(entries, numberFormat);
+  const whole = createScorePlot(entries, numberFormat, sharedAverage);
   whole.classList.add("score-plot-wide");
   const compact = document.createElement("div");
   compact.className = "score-plot-compact";
   const groupSize = Math.ceil(entries.length / Math.ceil(entries.length / 6));
   for (let i = 0; i < entries.length; i += groupSize) {
-    compact.append(createScorePlot(entries.slice(i, i + groupSize), numberFormat));
+    compact.append(createScorePlot(entries.slice(i, i + groupSize), numberFormat, sharedAverage));
   }
   container.replaceChildren(whole, compact);
 }
 
-function createScorePlot(entries, numberFormat) {
+function createScorePlot(entries, numberFormat, sharedAverage) {
   const slot = 54;
   const width = entries.length * slot;
   const height = 200;
@@ -62,7 +62,7 @@ function createScorePlot(entries, numberFormat) {
     labels.append(item);
   });
 
-  for (const series of ["classroom", "track"]) {
+  for (const series of sharedAverage ? ["classroom"] : ["classroom", "track"]) {
     let path = "";
     let connected = false;
     const markers = [];
