@@ -13,6 +13,15 @@ function displayMetric(value, formatter) {
   return value == null ? "—" : formatter.format(value);
 }
 
+function performanceLabel(average) {
+  if (average == null) return "معدل ثبت نشده";
+  if (average >= 19) return "عالی";
+  if (average >= 18) return "بسیار خوب";
+  if (average >= 17) return "خوب";
+  if (average >= 16) return "نیاز به پیگیری و تلاش بیشتر";
+  return "عملکرد پایین‌تر از انتظار";
+}
+
 const sharedHumanitiesNote = "پایهٔ دهم انسانی در داده‌های مدرسه یک کلاس دارد. میانگین کلاس و میانگین پایه و رشته برابرند و در نمودار با یک خط مشترک نمایش داده می‌شوند.";
 
 function hasSharedHumanitiesAverage(classroom) {
@@ -34,14 +43,22 @@ function createReport(student, classroom, onPrint, sharedAverage = hasSharedHuma
 
   const statistics = student.statistics;
   const { class: classMetrics, track, level } = statistics.groups;
+  const weighted = Boolean(classroom.courseUnits);
+  part("analysis").hidden = !weighted;
+  part("units").hidden = !weighted;
+  if (weighted) {
+    part("analysis-result").textContent = performanceLabel(statistics.average);
+    part("scale-note").textContent = "معدل بر اساس واحد درس‌هاست. غیبت صفر و خانهٔ خالی حذف می‌شود. تراز کل نسبت به همان پایه و تراز درس نسبت به همان پایه و رشته است.";
+  }
   const cards = [
-    { label: "معدل", average: statistics.average, provisional: statistics.provisional },
-    { label: "تراز کل", average: statistics.standardScore, provisional: track.provisional, scaled: true },
+    { label: weighted ? "معدل کل" : "معدل", average: statistics.average, provisional: statistics.provisional },
+    { label: "تراز کل", average: statistics.standardScore, provisional: (weighted ? level : track).provisional, scaled: true,
+      detail: weighted ? `بالاترین تراز پایه ${displayMetric(statistics.levelMaximumStandardScore, integerFormat)}` : null },
     { label: "میانگین کلاس", ...classMetrics },
     { label: `میانگین ${statistics.trackLabel}`, ...track },
     { label: `میانگین کل پایهٔ ${statistics.levelLabel}`, ...level },
   ];
-  for (const { label, average, provisional, rank, count, scaled } of cards) {
+  for (const { label, average, provisional, rank, count, scaled, detail } of cards) {
     const card = textElement("div", "", "scorecard");
     const value = textElement("dd", displayMetric(average, scaled ? integerFormat : averageFormat));
     if (provisional) {
@@ -50,6 +67,7 @@ function createReport(student, classroom, onPrint, sharedAverage = hasSharedHuma
       value.append(asterisk);
     }
     card.append(textElement("dt", label), value);
+    if (detail) card.append(textElement("dd", detail, "rank"));
     if (count !== undefined) {
       card.append(textElement("dd", rank == null ? "رتبه ثبت نشده" :
         `رتبهٔ ${integerFormat.format(rank)} از ${integerFormat.format(count)}`, "rank"));
@@ -73,6 +91,7 @@ function createReport(student, classroom, onPrint, sharedAverage = hasSharedHuma
     const value = typeof grade === "number" ? gradeFormat.format(grade)
       : grade === "غ" ? "غایب" : grade == null ? "—" : grade;
     row.append(name, textElement("td", value, typeof grade === "number" ? "" : "status"));
+    if (weighted) row.append(textElement("td", displayMetric(classroom.courseUnits[lesson], gradeFormat), "unit-value"));
     for (const average of statistics.lessons[index]) {
       row.append(textElement("td", displayMetric(average, averageFormat), "peer-value"));
     }

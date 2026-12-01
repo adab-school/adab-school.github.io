@@ -121,6 +121,215 @@ function managerLeaderboard(students, route) {
   return section;
 }
 
+function gradePie(students, totalCount) {
+  const figure = textElement("figure", "", "grade-distribution");
+  figure.append(textElement("figcaption", "توزیع معدل‌ها"));
+  if (!students.length) {
+    figure.append(textElement("p", "معدلی برای رسم نمودار ثبت نشده است."));
+    return figure;
+  }
+  const bands = [
+    { minimum: 19, range: "۱۹ تا ۲۰", color: "#226456", count: 0 },
+    { minimum: 18, range: "۱۸ تا کمتر از ۱۹", color: "#3c80a5", count: 0 },
+    { minimum: 17, range: "۱۷ تا کمتر از ۱۸", color: "#cda348", count: 0 },
+    { minimum: 16, range: "۱۶ تا کمتر از ۱۷", color: "#b9694b", count: 0 },
+    { minimum: 0, range: "کمتر از ۱۶", color: "#785c81", count: 0 },
+  ];
+  for (const student of students) bands.find(band => student.statistics.average >= band.minimum).count++;
+  let start = 0;
+  const stops = [];
+  const numericPercent = new Intl.NumberFormat("fa-IR", { style: "percent", maximumFractionDigits: 1 });
+  const legend = textElement("ul", "", "grade-pie-legend");
+  for (const { color, count, minimum, range } of bands) {
+    const percent = count / students.length;
+    const end = start + count;
+    if (count) stops.push(`${color} ${start / students.length * 100}% ${end / students.length * 100}%`);
+    start = end;
+    const item = document.createElement("li");
+    const key = textElement("span", "", "grade-pie-key");
+    key.style.setProperty("--band-color", color);
+    key.setAttribute("aria-hidden", "true");
+    const label = textElement("span", performanceLabel(minimum));
+    label.append(textElement("small", range));
+    item.append(key, label, textElement("strong", `${integerFormat.format(count)} نفر`),
+      textElement("span", numericPercent.format(percent), "grade-pie-percent"));
+    legend.append(item);
+  }
+  const disc = textElement("div", "", "grade-pie");
+  disc.style.background = `conic-gradient(${stops.join(", ")})`;
+  disc.setAttribute("aria-hidden", "true");
+  const total = textElement("div", "", "grade-pie-center");
+  total.append(textElement("strong", integerFormat.format(students.length)), textElement("span", "معدل ثبت‌شده"));
+  disc.append(total);
+  if (students.length !== totalCount) {
+    figure.append(textElement("p", `${integerFormat.format(totalCount - students.length)} دانش‌آموز معدل ثبت‌شده ندارند.`, "manager-summary"));
+  }
+  const layout = textElement("div", "", "grade-pie-layout");
+  layout.append(disc, legend);
+  figure.append(layout);
+  return figure;
+}
+
+function gradeLeaders(title, students, scope) {
+  const section = textElement("section", "", "manager-panel grade-leaders");
+  section.append(textElement("h3", title));
+  if (!students.length) {
+    section.append(textElement("p", "رتبه‌ای برای این پایه ثبت نشده است."));
+    return section;
+  }
+  const list = textElement("ol", "", "grade-leader-list");
+  for (const { classroom, student, row, statistics } of students) {
+    const item = document.createElement("li");
+    const rank = textElement("span", integerFormat.format(statistics.groups[scope].rank), "grade-rank");
+    rank.setAttribute("aria-label", `رتبهٔ ${rank.textContent} در ${scope === "track" ? "پایه و رشته" : "پایه"}`);
+    const info = document.createElement("div");
+    info.append(routeLink(student, `class/${classroom.id}/students/${row}`, "manager-student"),
+      textElement("small", classroom.label));
+    const metric = textElement("div", "", "grade-leader-metric");
+    const score = displayMetric(statistics.average, averageFormat);
+    const bar = textElement("span", "", "grade-leader-bar");
+    bar.style.setProperty("--grade-width", `${statistics.average * 5}%`);
+    bar.setAttribute("aria-hidden", "true");
+    metric.append(textElement("strong", score), bar);
+    item.append(rank, info, metric);
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+function lessonKey(name) {
+  return name.normalize("NFKC").replace(/[\s\u200c]/gu, "");
+}
+
+function lessonOverview(students) {
+  const lessons = new Map();
+  for (const { grades } of students) {
+    for (const [name, grade] of grades) {
+      const key = lessonKey(name);
+      if (key === "انضباط" || (typeof grade !== "number" && grade !== "غ")) continue;
+      if (!lessons.has(key)) lessons.set(key, { name, sum: 0, count: 0, highest: null, highestCount: 0 });
+      const lesson = lessons.get(key);
+      lesson.count++;
+      lesson.sum += grade === "غ" ? 0 : grade;
+      if (typeof grade === "number") {
+        if (lesson.highest === null || grade > lesson.highest) {
+          lesson.highest = grade;
+          lesson.highestCount = 1;
+        } else if (grade === lesson.highest) {
+          lesson.highestCount++;
+        }
+      }
+    }
+  }
+  const section = textElement("section", "", "manager-panel lesson-overview");
+  section.append(textElement("h2", "جمع‌بندی درس‌های پایه"),
+    textElement("p", "مبنای مقایسه، میانگین نمره‌های هر درس است. غیبت با صفر حساب شده و انضباط در این مقایسه نیست.", "manager-summary"));
+  const results = [...lessons.values()].map(lesson => ({ ...lesson, average: lesson.sum / lesson.count }))
+    .sort((a, b) => a.average - b.average || a.name.localeCompare(b.name, "fa"));
+  if (!results.length) {
+    section.append(textElement("p", "نمره‌ای برای تحلیل درس‌ها ثبت نشده است."));
+    return section;
+  }
+
+  const listCard = (title, entries, style) => {
+    const card = textElement("div", "", `lesson-overview-card ${style}`);
+    const list = textElement("ul", "", "lesson-overview-list");
+    for (const { name, average, count } of entries) {
+      const item = document.createElement("li");
+      const subject = textElement("span", name);
+      subject.append(textElement("small", `${integerFormat.format(count)} نمره`));
+      item.append(subject, textElement("strong", averageFormat.format(average)));
+      list.append(item);
+    }
+    card.append(textElement("h3", title), list);
+    return card;
+  };
+  const top = results.at(-1).average;
+  const weakCutoff = results[Math.min(2, results.length - 1)].average;
+  const grid = textElement("div", "", "lesson-overview-grid");
+  grid.append(listCard("بالاترین میانگین", results.filter(lesson => Math.abs(lesson.average - top) < 1e-9), "strong-lessons"),
+    listCard("پایین‌ترین میانگین‌ها", results.filter(lesson => lesson.average - weakCutoff < 1e-9), "weak-lessons"));
+  section.append(grid);
+
+  const recorded = results.filter(lesson => lesson.highest !== null);
+  if (recorded.length) {
+    const highest = Math.max(...recorded.map(lesson => lesson.highest));
+    const topLessons = recorded.filter(lesson => lesson.highest === highest);
+    const detail = textElement("details", "", "lesson-detail lesson-maximum");
+    detail.append(textElement("summary",
+      `بالاترین نمرهٔ ثبت‌شده ${gradeFormat.format(highest)} از ۲۰، در ${integerFormat.format(topLessons.length)} درس`));
+    const list = textElement("ul", "", "lesson-overview-list");
+    for (const lesson of topLessons.sort((a, b) => a.name.localeCompare(b.name, "fa"))) {
+      const item = document.createElement("li");
+      item.append(textElement("span", lesson.name), textElement("strong", `${integerFormat.format(lesson.highestCount)} بار`));
+      list.append(item);
+    }
+    detail.append(list);
+    section.append(detail);
+  }
+  return section;
+}
+
+function compareLessons(classes) {
+  const lessons = new Map();
+  for (const classroom of classes) {
+    const reference = classroom.students[0];
+    if (!reference) continue;
+    for (const [index, [name]] of reference.grades.entries()) {
+      const average = reference.statistics.lessons[index][0];
+      if (average == null) continue;
+      const key = lessonKey(name);
+      if (!lessons.has(key)) lessons.set(key, { name, results: [] });
+      lessons.get(key).results.push({ label: classroom.label, average });
+    }
+  }
+  const section = textElement("section", "", "manager-panel lesson-analysis");
+  section.append(textElement("h2", "مقایسهٔ کلاس‌ها به تفکیک درس"),
+    textElement("p", "روی نام هر درس بزنید تا میانگین کلاس‌ها را از ۲۰ ببینید.", "manager-summary"));
+  if (!lessons.size) section.append(textElement("p", "نمرهٔ قابل مقایسه‌ای ثبت نشده است."));
+  const items = [...lessons.values()].sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  for (const { name, results } of items) {
+    const detail = textElement("details", "", "lesson-detail");
+    const summary = textElement("summary", name);
+    summary.append(textElement("small", `${integerFormat.format(results.length)} کلاس`, "lesson-class-count"));
+    const chart = textElement("ul", "", "manager-bars");
+    chart.setAttribute("aria-label", `میانگین کلاس‌ها در درس ${name}`);
+    for (const { label, average } of results.sort((a, b) => b.average - a.average)) {
+      chart.append(managerBar(label, average, 20, averageFormat.format(average)));
+    }
+    detail.append(summary, chart);
+    section.append(detail);
+  }
+  return section;
+}
+
+function renderGradeAnalysis(classes, scope) {
+  const all = classes.flatMap(classroom => classroom.students.map(student => ({ ...student, classroom })));
+  const ranked = all.filter(student => student.statistics.groups[scope].rank != null && student.statistics.average != null)
+    .sort((a, b) => a.statistics.groups[scope].rank - b.statistics.groups[scope].rank ||
+      a.classroom.id.localeCompare(b.classroom.id) || a.row - b.row);
+  const metrics = ranked[0]?.statistics.groups[scope];
+  const mean = metrics?.average;
+  const scopeLabel = scope === "track" ? "پایه و رشته" : "پایه";
+  const section = textElement("section", "", "grade-analysis");
+  const intro = textElement("header", "", "manager-panel grade-analysis-heading");
+  intro.append(textElement("h2", "خلاصهٔ عملکرد"));
+  if (mean != null) {
+    intro.append(textElement("p",
+      `میانگین معدل وزنی ${scopeLabel} ${averageFormat.format(mean)} است. ${integerFormat.format(ranked.length)} دانش‌آموز در ${integerFormat.format(classes.length)} کلاس معدل ثبت‌شده دارند.`,
+      "manager-summary"));
+    if (metrics.provisional) intro.append(textElement("p", "نتایج این گروه موقت‌اند.", "provisional-note"));
+  }
+  const leaders = textElement("div", "", "manager-charts");
+  leaders.append(gradeLeaders(`۱۰ نفر برتر ${scopeLabel}`, ranked.slice(0, 10), scope),
+    gradeLeaders(`۱۰ نفر آخر ${scopeLabel}`, ranked.slice(-10).reverse(), scope));
+  section.append(intro, gradePie(ranked, all.length));
+  if (scope === "level") section.append(lessonOverview(all));
+  section.append(compareLessons(classes), leaders);
+  return section;
+}
+
 function renderManagementReport(classroom, classes, route) {
   const panel = textElement("div", "", "manager-report");
   const students = [...classroom.students].sort((a, b) =>
@@ -140,14 +349,15 @@ function renderManagementReport(classroom, classes, route) {
   cards.append(
     managerCard("میانگین کلاس", displayMetric(classAverage, averageFormat), base && `${integerFormat.format(base.groups.class.count)} معدل ثبت‌شده`),
     managerCard("میانگین تراز کل", displayMetric(scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null, integerFormat)),
-    managerCard("بیشترین تراز کل", displayMetric(highest, integerFormat), namesForScore(highest)),
-    managerCard("کمترین تراز کل", displayMetric(lowest, integerFormat), namesForScore(lowest)),
+    managerCard("بیشترین تراز کل در کلاس", displayMetric(highest, integerFormat), namesForScore(highest)),
+    managerCard("کمترین تراز کل در کلاس", displayMetric(lowest, integerFormat), namesForScore(lowest)),
   );
   const charts = textElement("div", "", "manager-charts");
   charts.append(managerComparison(peers, classroom, classAverage, base?.groups.track.average),
     managerDistribution(scores, students.length));
   panel.append(cards);
-  if (base?.groups.track.provisional || base?.groups.class.provisional) {
+  if (base?.groups.track.provisional || base?.groups.class.provisional ||
+    (classroom.courseUnits && base?.groups.level.provisional)) {
     panel.append(textElement("p", "معدل‌ها، رتبه‌ها و ترازهای وابسته به نمره‌های نیازمند بررسی موقت‌اند.", "provisional-note"));
   }
   panel.append(charts, managerLeaderboard(students, route));

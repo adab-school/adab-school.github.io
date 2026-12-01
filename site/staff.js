@@ -9,6 +9,8 @@ const batch = byId("batch-print");
 let session;
 let printing = false;
 let loginAttempt = 0;
+const levelLabels = { "10": "دهم", "11": "یازدهم", "12": "دوازدهم" };
+const trackLabels = { humanities: "انسانی", science: "تجربی", math: "ریاضی" };
 
 function showLoginError(message = "") {
   const field = byId("login-error");
@@ -71,25 +73,65 @@ function viewHeading(title, detail) {
   return header;
 }
 
+function analysisLink(label, path, animated) {
+  const link = routeLink(label, path, animated ? "analysis-link analysis-link-animated" : "analysis-link");
+  link.append(textElement("small", "برای مدیران و مسئولان"));
+  return link;
+}
+
 function renderClasses() {
-  view.append(viewHeading("کلاس‌ها", `${integerFormat.format(session.length)} کلاس آمادهٔ مشاهده و چاپ`));
+  const studentCount = session.reduce((total, classroom) => total + classroom.students.length, 0);
+  const heading = viewHeading("داشبورد مدیران",
+    `${integerFormat.format(session.length)} کلاس · ${integerFormat.format(studentCount)} دانش‌آموز`);
+  heading.classList.add("dashboard-heading");
+  heading.append(routeLink("فرمول‌ها و محاسبات", "calculations", "dashboard-formulas"));
+  view.append(heading);
   const levels = new Map();
   for (const classroom of session) {
-    const level = classroom.students[0]?.statistics.levelLabel;
-    if (!levels.has(level)) levels.set(level, []);
-    levels.get(level).push(classroom);
+    const [level, track] = classroom.id.split("-");
+    if (!levels.has(level)) levels.set(level, new Map());
+    const tracks = levels.get(level);
+    if (!tracks.has(track)) tracks.set(track, []);
+    tracks.get(track).push(classroom);
   }
-  for (const [level, classes] of levels) {
+  for (const [level, tracks] of levels) {
     const section = textElement("section", "", "class-group");
-    const grid = textElement("div", "", "class-grid");
-    section.append(textElement("h2", level ? `پایهٔ ${level}` : "کلاس‌های بدون کارنامه"), grid);
-    for (const classroom of classes) {
-      const link = routeLink(classroom.label, `class/${classroom.id}`, "class-tile");
-      link.append(textElement("span", `${integerFormat.format(classroom.students.length)} دانش‌آموز`, "tile-detail"));
-      grid.append(link);
+    const trackGrid = textElement("div", "", "dashboard-tracks");
+    const heading = textElement("header", "", "class-scope-heading");
+    heading.append(textElement("h2", `پایهٔ ${levelLabels[level]}`),
+      analysisLink(`تحلیل کل پایهٔ ${levelLabels[level]}`, `analysis/${level}`, false));
+    section.append(heading, trackGrid);
+    for (const [track, label] of Object.entries(trackLabels)) {
+      const classes = tracks.get(track);
+      if (!classes) continue;
+      const group = textElement("section", "", "track-group");
+      const grid = textElement("div", "", "class-grid track-classes");
+      const trackHeading = textElement("header", "", "class-scope-heading");
+      trackHeading.append(textElement("h3", label),
+        analysisLink(`تحلیل کل پایهٔ ${levelLabels[level]} ${label}`, `analysis/${level}/${track}`, true));
+      group.append(trackHeading, grid);
+      for (const classroom of classes) {
+        const link = routeLink(classroom.label, `class/${classroom.id}`, "class-tile");
+        link.append(textElement("span", `${integerFormat.format(classroom.students.length)} دانش‌آموز`, "tile-detail"));
+        grid.append(link);
+      }
+      trackGrid.append(group);
     }
     view.append(section);
   }
+}
+
+function renderAnalysisRoute(level, track) {
+  const classes = session.filter(classroom => {
+    const [grade, field] = classroom.id.split("-");
+    return grade === level && (!track || field === track);
+  });
+  if (!classes.length) return false;
+  const label = `${levelLabels[level]}${track ? ` ${trackLabels[track]}` : ""}`;
+  nav.hidden = false;
+  view.append(viewHeading(`تحلیل کل پایهٔ ${label}`, "برای مدیران و مسئولان"),
+    renderGradeAnalysis(classes, track ? "track" : "level"));
+  return true;
 }
 
 function renderClass(classroom, route) {
@@ -133,13 +175,19 @@ function renderRoute() {
   nav.replaceChildren();
   view.replaceChildren();
   if (!session) return;
-  const [, id, section, row] = location.hash.slice(1).split("/");
+  const [page, id, section, row] = location.hash.slice(1).split("/");
   const classroom = session.find(entry => entry.id === id);
   nav.append(routeLink("همهٔ کلاس‌ها", "classes", "secondary"));
-  if (!classroom) {
+  if (page !== "calculations") nav.append(routeLink("فرمول‌ها و محاسبات", "calculations", "secondary"));
+  const showingOverview = page === "calculations" || (page === "analysis" && renderAnalysisRoute(id, section));
+  if (page === "calculations") {
+    nav.hidden = false;
+    view.append(viewHeading("فرمول‌ها و محاسبات", "روش محاسبهٔ نمره‌ها در کارنامه و گزارش مدیران"),
+      byId("calculations-template").content.cloneNode(true));
+  } else if (!showingOverview && !classroom) {
     nav.hidden = true;
     renderClasses();
-  } else {
+  } else if (!showingOverview) {
     nav.hidden = false;
     const route = `class/${classroom.id}`;
     if (section === "management") {

@@ -1,4 +1,4 @@
-"""Calculate equal-weight averages, cohort comparisons and competition ranks."""
+"""Calculate course-weighted averages, cohort comparisons and competition ranks."""
 
 from collections import Counter, defaultdict
 from fractions import Fraction
@@ -39,7 +39,7 @@ def group_ids(class_id):
     return ("class", class_id), ("track", f"{level}-{track}"), ("level", level)
 
 
-def calculate(students, normalize, exclude_conduct=()):
+def calculate(students, normalize, exclude_conduct=(), course_units=None):
     def counts_for_average(class_id, lesson):
         return class_id not in exclude_conduct or normalize(lesson) != "انضباط"
 
@@ -47,9 +47,10 @@ def calculate(students, normalize, exclude_conduct=()):
     individual = {}
     for class_id, row, _, _, grades in students:
         key = (class_id, row)
-        points = [value for lesson, grade in grades
+        points = [(value, Fraction(str(course_units[class_id][normalize(lesson)])) if course_units else Fraction(1))
+                  for lesson, grade in grades
                   if counts_for_average(class_id, lesson) and (value := score(grade)) is not None]
-        individual[key] = average(points)
+        individual[key] = sum(value * unit for value, unit in points) / sum(unit for _, unit in points) if points else None
         for group in group_ids(class_id):
             members[group].append((key, grades))
 
@@ -80,6 +81,10 @@ def calculate(students, normalize, exclude_conduct=()):
         if group[0] == "track":
             groups[group]["norm"] = norm(values)
             groups[group]["lessonNorms"] = {key: norm(points) for key, points in lessons.items()}
+        if group[0] == "level" and course_units is not None:
+            reference = norm(values)
+            groups[group]["norm"] = reference
+            groups[group]["maximumStandardScore"] = standard_score(max(values), reference) if values else None
 
     results = {}
     for class_id, row, _, _, grades in students:
@@ -100,7 +105,7 @@ def calculate(students, normalize, exclude_conduct=()):
             "trackLabel": f"{LEVELS[level[1]]} {TRACKS[track]}",
             "levelLabel": LEVELS[level[1]],
             "groups": comparisons,
-            "standardScore": standard_score(value, groups[track_key]["norm"]),
+            "standardScore": standard_score(value, groups[level if course_units is not None else track_key]["norm"]),
             "lessonStandardScores": [
                 standard_score(score(grade), groups[track_key]["lessonNorms"].get(normalize(lesson), (None, 0)))
                 for lesson, grade in grades
@@ -111,4 +116,6 @@ def calculate(students, normalize, exclude_conduct=()):
                 for lesson, _ in grades
             ],
         }
+        if course_units is not None:
+            results[key]["levelMaximumStandardScore"] = groups[level]["maximumStandardScore"]
     return results

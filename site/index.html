@@ -7,12 +7,12 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#f4f5ef">
   <title>پنل کارنامه‌ها | مدرسهٔ ادب</title>
-  <link rel="stylesheet" href="./styles.css?v=managers1">
+  <link rel="stylesheet" href="./styles.css?v=weighted5">
   <script defer src="./staff-auth.js"></script>
   <script defer src="./chart.js"></script>
-  <script defer src="./report.js?v=conduct1"></script>
-  <script defer src="./manager.js"></script>
-  <script defer src="./staff.js?v=managers1"></script>
+  <script defer src="./report.js?v=weighted1"></script>
+  <script defer src="./manager.js?v=weighted4"></script>
+  <script defer src="./staff.js?v=weighted5"></script>
 </head>
 <body>
   <div class="shell">
@@ -65,16 +65,59 @@
     <footer class="footer">سامانهٔ کارنامه‌های مدرسهٔ ادب</footer>
   </div>
   <div id="batch-print" aria-hidden="true"></div>
+  <template id="calculations-template">
+    <div class="formula-grid">
+      <section class="formula-panel">
+        <h2>معدل وزنی دانش‌آموز</h2>
+        <p class="formula-expression">مجموع (نمره × واحد درس) ÷ مجموع واحدهای محسوب‌شده</p>
+        <p>واحد هر درس از اکسل خوانده می‌شود. نمرهٔ خالی یا نیازمند بررسی و واحد آن درس کنار می‌روند. انضباط در معدل وارد نمی‌شود.</p>
+        <p>کد ۹۷ در مستمر غیبت است. نمرهٔ غیبت صفر است و واحد درس در مخرج باقی می‌ماند. کد ۹۷ پایانی نمرهٔ ثبت‌نشده است. در فایل‌های این دوره، نمرهٔ معتبر تربیت بدنی و انضباط از ستون پایانی خوانده شده است.</p>
+        <p class="formula-example">مثال <bdi dir="ltr">(۱۸ × ۳ + ۱۶ × ۲) ÷ (۳ + ۲) = ۱۷٫۲۰</bdi></p>
+      </section>
+      <section class="formula-panel">
+        <h2>میانگین‌ها و رتبه</h2>
+        <p><strong>گروه</strong> میانگین معدل‌های وزنی دانش‌آموزان دارای معدل در کلاس، همان پایه و رشته، یا کل پایه.</p>
+        <p><strong>درس</strong> میانگین نمره‌های همان درس در گروه مربوط. غیبت صفر است و خانهٔ خالی حذف می‌شود.</p>
+        <p class="formula-expression">رتبه = ۱ + تعداد دانش‌آموزانی که معدل بالاتری دارند</p>
+        <p>رتبه با معدلِ پیش از گردکردن محاسبه می‌شود. معدل برابر، رتبهٔ مشترک می‌گیرد. برای مثال رتبه‌ها می‌توانند ۱، ۱ و ۳ باشند.</p>
+      </section>
+      <section class="formula-panel">
+        <h2>تراز کل و تراز درس</h2>
+        <p class="formula-expression" dir="ltr"><bdi>تراز</bdi> = ۵۰۰۰ + ۱۰۰۰ × (X − μ) ÷ σ</p>
+        <dl class="formula-symbols">
+          <div><dt><bdi dir="ltr">X</bdi></dt><dd>معدل وزنی دانش‌آموز در تراز کل، یا نمرهٔ او در تراز درس</dd></div>
+          <div><dt><bdi dir="ltr">μ</bdi></dt><dd>میانگین گروه مرجع</dd></div>
+          <div><dt><bdi dir="ltr">σ</bdi></dt><dd>انحراف معیار جامعه، یعنی ریشهٔ میانگین مربع فاصله‌ها از میانگین</dd></div>
+          <div><dt><bdi dir="ltr">N</bdi></dt><dd>تعداد معدل‌ها یا نمره‌های معتبر در گروه مرجع</dd></div>
+        </dl>
+        <p class="formula-expression" dir="ltr">σ = √(Σ(xᵢ − μ)² ÷ N)</p>
+        <p>مرجع تراز کل، همهٔ معدل‌های وزنی همان پایه است. مرجع تراز درس، نمره‌های همان درس در همان پایه و رشته است. با کمتر از دو مقدار یا انحراف معیار صفر، تراز نمایش داده نمی‌شود.</p>
+        <p class="formula-example">مثال <bdi dir="ltr">۵۰۰۰ + ۱۰۰۰ × (۱۸ − ۱۶) ÷ ۲ = ۶۰۰۰</bdi></p>
+      </section>
+      <section class="formula-panel">
+        <h2>تحلیل وضعیت و نمودار معدل‌ها</h2>
+        <dl class="formula-bands">
+          <div><dt>۱۹ تا ۲۰</dt><dd>عالی</dd></div>
+          <div><dt>۱۸ تا کمتر از ۱۹</dt><dd>بسیار خوب</dd></div>
+          <div><dt>۱۷ تا کمتر از ۱۸</dt><dd>خوب</dd></div>
+          <div><dt>۱۶ تا کمتر از ۱۷</dt><dd>نیاز به پیگیری و تلاش بیشتر</dd></div>
+          <div><dt>کمتر از ۱۶</dt><dd>عملکرد پایین‌تر از انتظار</dd></div>
+        </dl>
+        <p>بازهٔ هر دانش‌آموز از معدل پیش از گردکردن تعیین می‌شود. سهم هر بخش از نمودار، تعداد معدل‌های آن بازه تقسیم بر تعداد کل معدل‌های ثبت‌شده است.</p>
+      </section>
+    </div>
+  </template>
   <template id="report-template">
       <article class="report" aria-label="کارنامهٔ دانش‌آموز">
-        <div class="print-masthead">
-          <div class="print-brand"><span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>مدرسهٔ ادب</div>
-          <p>کارنامهٔ کلاسی</p>
+        <div class="report-masthead">
+          <span class="school-logo"><img src="./assets/adab-logo.png" alt=""></span>
+          <div>
+            <p class="school-name">دبیرستان ماندگار شهدای ادب</p>
+            <p class="document-title">کارنامه تحلیل عملکرد آموزشی و پرورشی دانش آموز</p>
+          </div>
         </div>
         <header class="report-header">
           <div class="report-identity">
-            <span class="school-logo report-logo"><img src="./assets/adab-logo.png" alt="لوگوی مدرسهٔ ادب"></span>
-            <p class="eyebrow">کارنامهٔ کلاسی</p>
             <div>
               <span class="print-label">نام و نام خانوادگی</span>
               <h1 data-report="name" tabindex="-1"></h1>
@@ -90,6 +133,10 @@
         </header>
         <section class="comparison-summary" aria-label="معدل‌ها و رتبه‌ها">
           <dl class="scorecards" data-report="scorecards"></dl>
+          <p class="performance-analysis" data-report="analysis" hidden>
+            <span>تحلیل وضعیت: معدل کل</span>
+            <strong data-report="analysis-result"></strong>
+          </p>
           <p class="provisional-note" data-report="provisional" hidden>نتیجه‌های ستاره‌دار موقت‌اند. نمره‌های نیازمند بررسی در محاسبهٔ آن‌ها لحاظ نشده‌اند.</p>
         </section>
         <figure class="score-chart">
@@ -112,12 +159,12 @@
         </figure>
         <div class="report-table">
           <table aria-label="نمرات و میانگین هر درس"><thead><tr>
-            <th scope="col">درس</th><th scope="col">نمره</th><th scope="col" class="peer-value">میانگین کلاس</th>
+            <th scope="col">درس</th><th scope="col">نمره</th><th scope="col" class="unit-value" data-report="units" hidden>واحد</th><th scope="col" class="peer-value">میانگین کلاس</th>
             <th scope="col" class="peer-value">میانگین پایه و رشته</th>
             <th scope="col" class="peer-value">تراز درس</th>
           </tr></thead><tbody data-report="grades"></tbody></table>
         </div>
-        <p class="calculation-note"><span data-report="conduct-note" hidden>انضباط در معدل حساب نمی‌شود. </span>غیبت در معدل و تراز صفر و خانهٔ خالی حذف می‌شود. مبنای تراز، میانگین ۵۰۰۰ در همان پایه و رشته است. «—» یعنی مقدار قابل محاسبه یا ثبت نیست.</p>
+        <p class="calculation-note"><span data-report="conduct-note" hidden>انضباط در معدل حساب نمی‌شود. </span><span data-report="scale-note">غیبت در معدل و تراز صفر و خانهٔ خالی حذف می‌شود. مبنای تراز، میانگین ۵۰۰۰ در همان پایه و رشته است.</span> «—» یعنی مقدار قابل محاسبه یا ثبت نیست.</p>
       </article>
   </template>
 </body>
