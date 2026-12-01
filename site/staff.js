@@ -105,6 +105,9 @@ function renderClass(classroom, route) {
   status.setAttribute("role", "status");
   print.addEventListener("click", () => printClass(classroom, print, status));
   actions.append(print);
+  const manager = routeLink("گزارش برای مدیران", `${route}/management`, "class-tile");
+  manager.append(textElement("span", "رتبه‌ها، ترازها و مقایسهٔ کلاس", "tile-detail"));
+  actions.append(manager);
   view.append(actions, status);
 }
 
@@ -139,7 +142,11 @@ function renderRoute() {
   } else {
     nav.hidden = false;
     const route = `class/${classroom.id}`;
-    if (section === "students") {
+    if (section === "management") {
+      nav.append(routeLink(classroom.label, route, "secondary"));
+      view.append(viewHeading("گزارش برای مدیران", classroom.label));
+      view.append(renderManagementReport(classroom, session, route));
+    } else if (section === "students") {
       nav.append(routeLink(classroom.label, route, "secondary"));
       const student = classroom.students.find(entry => String(entry.row) === row);
       if (student) {
