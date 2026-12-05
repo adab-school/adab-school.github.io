@@ -138,15 +138,25 @@ function gradePie(students, totalCount) {
   for (const student of students) bands.find(band => student.statistics.average >= band.minimum).count++;
   let start = 0;
   const stops = [];
+  const printSegments = [];
   const numericPercent = new Intl.NumberFormat("fa-IR", { style: "percent", maximumFractionDigits: 1 });
   const legend = textElement("ul", "", "grade-pie-legend");
-  for (const { color, count, minimum, range } of bands) {
+  for (const [index, { color, count, minimum, range }] of bands.entries()) {
     const percent = count / students.length;
     const end = start + count;
-    if (count) stops.push(`${color} ${start / students.length * 100}% ${end / students.length * 100}%`);
+    if (count) {
+      const from = start / students.length * 100;
+      const to = end / students.length * 100;
+      stops.push([color, from + '%', to + '%'].join(' '));
+      const segment = textElement("span", "", "grade-print-segment");
+      segment.dataset.band = index;
+      segment.style.maskImage = 'conic-gradient(transparent 0 '+from+'%, black '+from+'% '+to+'%, transparent '+to+'% 100%)';
+      printSegments.push(segment);
+    }
     start = end;
     const item = document.createElement("li");
     const key = textElement("span", "", "grade-pie-key");
+    key.dataset.band = index;
     key.style.setProperty("--band-color", color);
     key.setAttribute("aria-hidden", "true");
     const label = textElement("span", performanceLabel(minimum));
@@ -160,7 +170,7 @@ function gradePie(students, totalCount) {
   disc.setAttribute("aria-hidden", "true");
   const total = textElement("div", "", "grade-pie-center");
   total.append(textElement("strong", integerFormat.format(students.length)), textElement("span", "معدل ثبت‌شده"));
-  disc.append(total);
+  disc.append(...printSegments, total);
   if (students.length !== totalCount) {
     figure.append(textElement("p", `${integerFormat.format(totalCount - students.length)} دانش‌آموز معدل ثبت‌شده ندارند.`, "manager-summary"));
   }

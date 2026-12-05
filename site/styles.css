@@ -360,3 +360,54 @@ td.status { color: var(--muted); }
   body.batch-mode #batch-print { display: block; }
   #batch-print .report + .report { break-before: page; }
 }
+
+.analysis-print { margin-block-start: 14px; }
+.grade-print-segment { display: none; }
+@media print {
+  .analysis-print { display: none; }
+  .analysis-page-heading {
+    padding: 0 0 3mm; margin: 0 0 3mm; border: 0; border-block-end: 1pt solid #333;
+    border-radius: 0; background: white; break-after: avoid;
+  }
+  .analysis-page-heading h1 { font-size: 18pt; color: #111; }
+  .grade-analysis {
+    display: block; border: 0; padding: 0; color: #111;
+    print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  }
+  .grade-analysis > * { margin-block-end: 3mm; }
+  .grade-analysis :is(.manager-panel, .grade-distribution) {
+    padding: 3mm; border-color: #aaa; background: white; border-radius: 2mm;
+  }
+  .grade-analysis :is(.manager-summary, a, strong, small, .grade-pie-percent) { color: #222; }
+  .grade-analysis :is(h2, figcaption) { break-after: avoid; }
+  .grade-analysis :is(.grade-analysis-heading, .grade-distribution, .lesson-overview-grid, .lesson-detail, .manager-charts) {
+    break-inside: avoid;
+  }
+  .grade-pie-layout { grid-template-columns: 46mm minmax(0, 1fr); gap: 6mm; }
+  .grade-distribution .grade-pie { position: relative; overflow: hidden; background: white !important; }
+  .grade-pie-center { position: relative; z-index: 1; border: 1px solid #222; }
+  .grade-print-segment { display: block; position: absolute; inset: 0; }
+  .grade-distribution :is(.grade-print-segment, .grade-pie-key) {
+    background: var(--print-pattern) white;
+  }
+  .grade-pie, .grade-pie-key { outline: .5pt solid #222; }
+  .grade-distribution [data-band="0"] { --print-pattern: linear-gradient(#404040, #404040); }
+  .grade-distribution [data-band="1"] { --print-pattern: radial-gradient(circle, #333 0 1.35px, transparent 1.55px) 0 0 / 7px 7px; }
+  .grade-distribution [data-band="2"] { --print-pattern: repeating-linear-gradient(45deg, #555 0 1.3px, #fafafa 1.3px 7px); }
+  .grade-distribution [data-band="3"] {
+    --print-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 13 13'%3E%3Cpath fill='%23333' d='M6.5 1.7 7.8 4.9 11.2 5.2 8.6 7.4 9.4 10.7 6.5 8.9 3.6 10.7 4.4 7.4 1.8 5.2 5.2 4.9Z'/%3E%3C/svg%3E") center / 13px 13px repeat;
+  }
+  .grade-distribution [data-band="4"] { --print-pattern: linear-gradient(#ccc, #ccc); }
+  .grade-pie-legend li { grid-template-columns: 6mm minmax(0, 1fr) auto 52px; }
+  .grade-pie-key { inline-size: 6mm; }
+  .grade-analysis .lesson-detail summary { display: block; min-block-size: 0; padding: 1.5mm 0; }
+  .grade-analysis .lesson-detail .manager-bars {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1mm 5mm; padding: 0 0 2mm;
+  }
+  .grade-analysis .manager-bar-track, .grade-analysis .grade-leader-bar { background: #e7e7e7; }
+  .grade-analysis .manager-bar-fill, .grade-analysis .grade-leader-bar::after { background: #555; }
+  .grade-analysis .grade-rank { color: #111; background: #eee; }
+  .grade-analysis .manager-student { min-block-size: 0; text-decoration: none; }
+  .grade-analysis .grade-leader-list li { padding-block: 1mm; }
+  body:has(.grade-analysis) .shell > .footer { display: none; }
+}

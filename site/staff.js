@@ -129,8 +129,13 @@ function renderAnalysisRoute(level, track) {
   if (!classes.length) return false;
   const label = `${levelLabels[level]}${track ? ` ${trackLabels[track]}` : ""}`;
   nav.hidden = false;
-  view.append(viewHeading(`تحلیل کل پایهٔ ${label}`, "برای مدیران و مسئولان"),
-    renderGradeAnalysis(classes, track ? "track" : "level"));
+  const heading = viewHeading(`تحلیل کل پایهٔ ${label}`, "برای مدیران و مسئولان");
+  heading.classList.add("analysis-page-heading");
+  const print = textElement("button", "چاپ گزارش / PDF", "primary analysis-print");
+  print.type = "button";
+  print.addEventListener("click", () => window.print());
+  heading.append(print);
+  view.append(heading, renderGradeAnalysis(classes, track ? "track" : "level"));
   return true;
 }
 
@@ -254,6 +259,15 @@ function signOut() {
 
 byId("sign-out").addEventListener("click", signOut);
 window.addEventListener("hashchange", renderRoute);
-window.addEventListener("afterprint", clearBatch);
+let openedForPrint = [];
+window.addEventListener("beforeprint", () => {
+  openedForPrint = [...view.querySelectorAll(".grade-analysis details:not([open])")];
+  for (const detail of openedForPrint) detail.open = true;
+});
+window.addEventListener("afterprint", () => {
+  for (const detail of openedForPrint) detail.open = false;
+  openedForPrint = [];
+  clearBatch();
+});
 window.addEventListener("pageshow", event => { if (event.persisted) signOut(); });
 renderRoute();
