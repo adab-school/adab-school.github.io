@@ -29,8 +29,9 @@ def known_logic_correction(source):
         workbook.close()
 
 
-def read_weighted_classes(folder, source, expected):
+def read_weighted_classes(folder, source, expected, *, match_filenames=False):
     known_classes = {class_key(label): class_id for class_id, label, _ in expected}
+    file_classes = {filename: class_id for class_id, _, filename in expected}
     classes = {}
     correction = known_logic_correction(source)
     for file in sorted(folder.glob("*.xlsx")):
@@ -39,7 +40,7 @@ def read_weighted_classes(folder, source, expected):
         workbook = load_workbook(file, read_only=True, data_only=True)
         try:
             title = workbook["ورود اطلاعات"]["C5"].value
-            class_id = known_classes.get(class_key(title))
+            class_id = file_classes.get(file.name) if match_filenames else known_classes.get(class_key(title))
             if class_id is None or class_id in classes:
                 raise ValueError(f"Unexpected or duplicate class: {file.name}")
             rows = iter(workbook["ورود نمرات"].values)
@@ -52,6 +53,8 @@ def read_weighted_classes(folder, source, expected):
                 subject = cell_text(labels[column])
                 unit = units[column]
                 key = normalized_name(subject)
+                if match_filenames and key == "زبان" and key in weights:
+                    continue
                 if not subject or key in weights or not isinstance(unit, (int, float)) or unit <= 0 or kinds[column + 1] != "پایانی":
                     raise ValueError(f"Invalid weighted subject at {file.name}/{get_column_letter(column + 1)}")
                 weights[key] = unit

@@ -29,13 +29,28 @@ GRADE_TEN_REFRESH = {
 }
 
 
-def build_staff(source, output, school_code, password, grade_ten_refresh=None, weighted_source=None):
+GRADE_TWELVE = (
+    ("12-science-1", "دوازدهم تجربی ۱", "دوازدهم تجربی 1.xlsx"),
+    ("12-science-2", "دوازدهم تجربی ۲", "دوازدهم تجربی دو.xlsx"),
+    ("12-math-1", "دوازدهم ریاضی ۱", "دوازدهم ریاضی یک.xlsx"),
+    ("12-math-2", "دوازدهم ریاضی ۲", "دوازدهم ریاضی دو.xlsx"),
+    ("12-math-3", "دوازدهم ریاضی ۳", "دوازدهم ریاضی سه.xlsx"),
+)
+
+
+def build_staff(source, output, school_code, password, grade_ten_refresh=None, weighted_source=None, grade_twelve=None):
     if not re.fullmatch(r"[0-9]{8}", school_code) or len(password) < 24:
         raise ValueError("Expected an eight-digit school code and a generated password.")
     students = []
     refreshed = GRADE_TEN_REFRESH if grade_ten_refresh else {}
     weighted = read_weighted_classes(weighted_source, source, CLASSES) if weighted_source else {}
-    for class_id, _, original in CLASSES:
+    classes = CLASSES
+    if grade_twelve:
+        if not weighted_source:
+            raise ValueError("Grade twelve requires weighted inputs for all classes.")
+        weighted.update(read_weighted_classes(grade_twelve, source, GRADE_TWELVE, match_filenames=True))
+        classes += GRADE_TWELVE
+    for class_id, _, original in classes:
         if weighted:
             rows = weighted[class_id][0]
         elif class_id in refreshed:
@@ -49,7 +64,7 @@ def build_staff(source, output, school_code, password, grade_ten_refresh=None, w
     results = calculate(students, normalized_name, exclude_conduct=excluded, course_units=units or None)
     groups = {class_id: {"id": class_id, "label": label, "students": [],
                          "conductExcludedFromAverage": class_id in excluded}
-              for class_id, label, _ in CLASSES}
+              for class_id, label, _ in classes}
     for class_id, row, given, family, grades in students:
         if weighted and "courseUnits" not in groups[class_id]:
             groups[class_id]["courseUnits"] = {label: units[class_id][normalized_name(label)] for label, _ in grades}
@@ -84,13 +99,14 @@ def main():
     parser.add_argument("--password-file", type=Path, required=True)
     parser.add_argument("--grade-ten-refresh", type=Path)
     parser.add_argument("--weighted-source", type=Path)
+    parser.add_argument("--grade-twelve", type=Path)
     args = parser.parse_args()
     if not args.password_file.exists():
         args.password_file.parent.mkdir(parents=True, exist_ok=True)
         with args.password_file.open("x", encoding="utf-8") as handle:
             handle.write(secrets.token_urlsafe(24) + "\n")
     build_staff(args.source, args.output, args.school_code, args.password_file.read_text(encoding="utf-8").strip(),
-                args.grade_ten_refresh, args.weighted_source)
+                args.grade_ten_refresh, args.weighted_source, args.grade_twelve)
 
 
 if __name__ == "__main__":
